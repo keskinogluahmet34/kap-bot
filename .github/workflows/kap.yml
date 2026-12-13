@@ -16,6 +16,9 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      CHAT_ID: ${{ secrets.CHAT_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -23,21 +26,34 @@ jobs:
         with:
           python-version: "3.12"
 
-      - run: pip install requests
+      - run: pip install requests beautifulsoup4
 
       - name: KAP'ı kontrol et ve Telegram'a gönder
+        continue-on-error: true
         env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          CHAT_ID: ${{ secrets.CHAT_ID }}
           THREAD_ID: ${{ secrets.THREAD_ID }}
           WATCHLIST: ${{ vars.WATCHLIST }}
           ONLY_ODA: ${{ vars.ONLY_ODA }}
         run: python kap_bot.py
 
-      - name: Son gönderilen bildirimi kaydet
+      - name: Kripto haberleri
+        continue-on-error: true
+        env:
+          CRYPTO_THREAD_ID: ${{ secrets.CRYPTO_THREAD_ID }}
+          CRYPTO_FEEDS: ${{ vars.CRYPTO_FEEDS }}
+        run: python crypto_bot.py
+
+      - name: FX ekonomik takvim
+        continue-on-error: true
+        env:
+          FX_THREAD_ID: ${{ secrets.FX_THREAD_ID }}
+          FX_MIN_STARS: ${{ vars.FX_MIN_STARS }}
+          FX_REMIND_HOURS: ${{ vars.FX_REMIND_HOURS }}
+        run: python fx_bot.py
+
+      - name: Durumu kaydet
         run: |
           git config user.name "kap-bot"
           git config user.email "kap-bot@users.noreply.github.com"
-          [ -f state.json ] || exit 0
-          git add state.json
+          git add state*.json 2>/dev/null || exit 0
           git diff --cached --quiet || (git commit -m "state güncellendi" && git push)
