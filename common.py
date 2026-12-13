@@ -34,6 +34,24 @@ def save_state(name: str, state: dict) -> None:
     (BASE_DIR / name).write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def to_turkish(text: str) -> str:
+    """Metni Google Çeviri'nin ücretsiz servisiyle Türkçeye çevirir; olmazsa aslını döndürür."""
+    if not text.strip():
+        return text
+    try:
+        r = requests.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={"client": "gtx", "sl": "auto", "tl": "tr", "dt": "t", "q": text},
+            timeout=15,
+        )
+        r.raise_for_status()
+        translated = "".join(part[0] for part in r.json()[0] if part and part[0])
+        return translated or text
+    except Exception as exc:
+        print(f"Çeviri yapılamadı: {exc}")
+        return text
+
+
 def send_telegram(text: str, thread_id: str = "") -> bool:
     token = env("TELEGRAM_TOKEN", required=True)
     payload = {
