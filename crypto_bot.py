@@ -1,0 +1,109 @@
+"""Önemli kripto haberlerini (RSS) Telegram'daki Kripto konusuna gönderir.
+
+Varsayılan kaynaklar (üyelik gerektirmez):
+  - Cointelegraph editörlerin seçtikleri (az sayıda, öne çıkan haberler)
+  - Cointelegraph düzenlemeler (SEC, yasalar, davalar)
+  - Cointelegraph saldırılar (hack, çalınan fonlar)
+
+Ayarlar:
+  CRYPTO_THREAD_ID  Kripto konusunun numarası (zorunlu, yoksa adım atlanır)
+  CRYPTO_FEEDS      Farklı RSS adresleri, virgülle (isteğe bağlı)
+"""
+
+from __future__ import annotations
+
+import html
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+
+import requests
+
+from common import ISTANBUL, env, load_state, save_state, send_telegram
+
+STATE = "state_crypto.json"
+DEFAULT_FEEDS = [
+    ("Cointelegraph", "https://cointelegraph.com/editors_pick_rss"),
+    ("Cointelegraph", "https://cointelegraph.com/rss/tag/regulation"),
+    ("Cointelegraph", "https://cointelegraph.com/rss/tag/hacks"),
+]
+MAX_PER_RUN = 15
+KEEP_SEEN = 500
+
+
+def feeds() -> list[tuple[str, str]]:
+    custom = [u.strip() for u in env("CRYPTO_FEEDS").split(",") if u.strip()]
+    return [(u.split("/")[2].replace("www.", ""), u) for u in custom] or DEFAULT_FEEDS
+
+
+def fetch_items() -> list[dict]:
+    items, seen_links = [], set()
+    for source, url in feeds():
+        try:
+            r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0 kap-bot"})
+            r.raise_for_status()
+            root = ET.fromstring(r.content)
+        except Exception as exc:
+            print(f"{url} okunamadı: {exc}")
+            continue
+        for it in root.iter("item"):
+            link = (it.findtext("link") or "").strip()
+            if not link or link in seen_links:
+                continue
+            seen_links.add(link)
+            try:
+                when = parsedate_to_datetime(it.findtext("pubDate") or "")
+            except (TypeError, ValueError):
+                when = None
+            items.append({
+                "title": (it.findtext("title") or "").strip(),
+                "link": link,
+                "when": when,
+                "source": source,
+            })
+    items.sort(key=lambda i: i["when"].timestamp() if i["when"] else 0)
+    return items
+
+
+def format_item(item: dict) -> str:
+    when = item["when"].astimezone(ISTANBUL).strftime("%d.%m %H:%M") if item["when"] else ""
+    info = " · ".join(x for x in (item["source"], when) if x)
+    return "\n".join([
+        f"🪙 <b>{html.escape(item['title'])}</b>",
+        info,
+        f'<a href="{html.escape(item["link"], quote=True)}">Habere git</a>',
+    ])
+
+
+def main() -> None:
+    thread_id = env("CRYPTO_THREAD_ID")
+    if not thread_id:
+        print("CRYPTO_THREAD_ID ayarlanmamış, kripto adımı atlandı.")
+        return
+    items = fetch_items()
+    print(f"RSS'ten {len(items)} haber alındı.")
+
+    state = load_state(STATE)
+    first_run = "seen" not in state
+    seen = list(state.get("seen", []))
+    seen_set = set(seen)
+
+    new_items = [i for i in items if i["link"] not in seen_set]
+    if first_run:
+        seen = [i["link"] for i in items]
+        print("İlk çalıştırma: mevcut haberler işaretlendi, bundan sonrakiler gönderilecek.")
+    else:
+        sent = 0
+        for item in new_items[-MAX_PER_RUN:]:
+            if not send_telegram(format_item(item), thread_id):
+                break
+            seen.append(item["link"])
+            sent += 1
+        # Gönderim sınırını aşan eski haberleri atla
+        if sent == len(new_items[-MAX_PER_RUN:]):
+            seen.extend(i["link"] for i in new_items[:-MAX_PER_RUN])
+        print(f"{len(new_items)} yeni haber, {sent} tanesi gönderildi.")
+    save_state(STATE, {"seen": seen[-KEEP_SEEN:]})
+
+
+if __name__ == "__main__":
+    main()
