@@ -1,0 +1,43 @@
+name: KAP bildirimleri
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # 5 dakikada bir (GitHub bazen birkaç dakika geciktirebilir)
+  workflow_dispatch:         # elle çalıştırmak için "Run workflow" butonu
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kap-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      - name: KAP'ı kontrol et ve Telegram'a gönder
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          THREAD_ID: ${{ secrets.THREAD_ID }}
+          WATCHLIST: ${{ vars.WATCHLIST }}
+          ONLY_ODA: ${{ vars.ONLY_ODA }}
+        run: python kap_bot.py
+
+      - name: Son gönderilen bildirimi kaydet
+        run: |
+          git config user.name "kap-bot"
+          git config user.email "kap-bot@users.noreply.github.com"
+          [ -f state.json ] || exit 0
+          git add state.json
+          git diff --cached --quiet || (git commit -m "state güncellendi" && git push)
