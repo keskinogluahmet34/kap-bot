@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-from common import ISTANBUL, env, load_state, save_state, send_telegram
+from common import ISTANBUL, env, load_state, save_state, send_telegram, to_turkish
 
 STATE = "state_fx.json"
 MAX_PER_RUN = 40
@@ -164,6 +164,7 @@ def fetch_tradingview(now: datetime, min_stars: int) -> list[dict]:
             "id": f"tv{e.get('id')}",
             "time": datetime.fromisoformat(e["date"].replace("Z", "+00:00")),
             "title": e.get("title", "") + (f" ({e['period']})" if e.get("period") else ""),
+            "translate": True,
             "flag": flag_for_country(code),
             "where": " ".join(x for x in (code, e.get("currency") or "") if x),
             "stars": stars,
@@ -180,7 +181,8 @@ def fetch_tradingview(now: datetime, min_stars: int) -> list[dict]:
 def header(e: dict) -> str:
     stars = "⭐" * e["stars"]
     where = f" · {html.escape(e['where'])}" if e["where"] else ""
-    return f"{e['flag']} <b>{html.escape(e['title'])}</b>\n{stars}{where}"
+    title = to_turkish(e["title"]) if e.get("translate") else e["title"]
+    return f"{e['flag']} <b>{html.escape(title)}</b>\n{stars}{where}"
 
 
 def reminder_message(e: dict) -> str:
