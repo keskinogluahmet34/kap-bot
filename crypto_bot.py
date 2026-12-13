@@ -18,7 +18,7 @@ from email.utils import parsedate_to_datetime
 
 import requests
 
-from common import ISTANBUL, env, load_state, save_state, send_telegram
+from common import ISTANBUL, env, load_state, save_state, send_telegram, to_turkish
 
 STATE = "state_crypto.json"
 DEFAULT_FEEDS = [
@@ -68,7 +68,7 @@ def format_item(item: dict) -> str:
     when = item["when"].astimezone(ISTANBUL).strftime("%d.%m %H:%M") if item["when"] else ""
     info = " · ".join(x for x in (item["source"], when) if x)
     return "\n".join([
-        f"🪙 <b>{html.escape(item['title'])}</b>",
+        f"🪙 <b>{html.escape(to_turkish(item['title']))}</b>",
         info,
         f'<a href="{html.escape(item["link"], quote=True)}">Habere git</a>',
     ])
