@@ -2,7 +2,7 @@ name: KAP bildirimleri
 
 on:
   schedule:
-    - cron: "*/5 * * * *"   # 5 dakikada bir (GitHub bazen birkaç dakika geciktirebilir)
+    - cron: "3-58/5 * * * *"   # 5 dakikada bir (GitHub bazen birkaç dakika geciktirebilir)
   workflow_dispatch:         # elle çalıştırmak için "Run workflow" butonu
 
 permissions:
