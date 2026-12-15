@@ -51,6 +51,12 @@ jobs:
           FX_REMIND_HOURS: ${{ vars.FX_REMIND_HOURS }}
         run: python fx_bot.py
 
+      - name: Binance delist duyuruları
+        continue-on-error: true
+        env:
+          DELIST_THREAD_ID: ${{ secrets.DELIST_THREAD_ID }}
+        run: python delist_bot.py
+
       - name: Durumu kaydet
         run: |
           git config user.name "kap-bot"
