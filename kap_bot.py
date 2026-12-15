@@ -146,6 +146,48 @@ def send_telegram(token: str, chat_id: str, thread_id: str, text: str) -> bool:
     return False
 
 
+# --- Önemli bildirim filtresi -------------------------------------------------
+# Konu (subject) bu ifadelerden birini içeriyorsa bildirim önemli sayılır.
+IMPORTANT_SUBJECTS = [
+    "yeni iş ilişkisi", "sermaye artırımı", "kar payı", "kâr payı",
+    "payların geri alınması", "pay alım satım bildirimi", "finansal rapor",
+    "duran varlık", "birleşme", "bölünme", "devralma", "önemli nitelikte",
+    "kredi derecelendirme", "ortaklık yapısı", "pay satış", "halka arz",
+    "ihale", "sözleşme", "yatırım", "işlem yasağı", "tedbir", "iflas", "konkordato",
+]
+# Bu ifadeleri içeren konular her zaman elenir.
+NOISE_SUBJECTS = [
+    "genel bilgi formu", "esas sözleşme", "varant", "borçlanma aracı", "kira sertifika",
+    "fon kurucusu", "yatırım fonu", "sorumluluk beyanı", "genel kurul", "kurumsal yönetim",
+    "sürdürülebilirlik", "faaliyet raporu", "yatırım kuruluşu",
+]
+# "Özel Durum Açıklaması (Genel)" gibi genel bildirimlerde özete bakılır.
+IMPORTANT_WORDS = [
+    "iş ilişkisi", "sözleşme", "ihale", "sipariş", "yatırım", "kapasite", "satın al",
+    "satış", "birleşme", "dava", "ceza", "iflas", "konkordato", "temettü", "kar payı",
+    "kâr payı", "sermaye", "bedelsiz", "geri alım", "teşvik", "ruhsat", "lisans",
+    "anlaşma", "ihracat", "fabrika", "tesis", "maden", "keşif", "onay",
+]
+
+
+def _low(text) -> str:
+    return str(text or "").replace("I", "ı").replace("İ", "i").lower()
+
+
+def is_important(row: dict) -> bool:
+    if os.environ.get("KAP_ALL", "").strip() == "1":   # filtreyi kapatmak için
+        return True
+    subject = _low(row.get("subject"))
+    if any(n in subject for n in NOISE_SUBJECTS):
+        return False
+    if any(k in subject for k in IMPORTANT_SUBJECTS):
+        return True
+    if "özel durum" in subject:
+        summary = _low(row.get("summary"))
+        return any(w in summary for w in IMPORTANT_WORDS)
+    return False
+
+
 def main() -> None:
     token = env("TELEGRAM_TOKEN", required=True)
     chat_id = env("CHAT_ID", required=True)
@@ -175,7 +217,7 @@ def main() -> None:
             return False
         if watchlist and not (codes & watchlist):
             return False
-        return True
+        return is_important(row)
 
     sent = 0
     for row in new_rows:
