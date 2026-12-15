@@ -1,6 +1,7 @@
-"""Binance'in delist (işlemden kaldırma) duyurularını Telegram'a gönderir.
+"""Kripto borsalarının delist (işlemden kaldırma) duyurularını Telegram'a gönderir.
 
-Kaynak: Binance duyurular sayfasının "Delisting" bölümü (catalogId 161).
+Borsalar: Binance, Bybit, OKX, Bitget, KuCoin (resmi duyuru servisleri).
+Bir borsaya ulaşılamazsa o borsa atlanır, diğerleri çalışmaya devam eder.
 
 Ayarlar:
   DELIST_THREAD_ID  Mesajların gideceği konunun numarası (zorunlu, yoksa adım atlanır)
@@ -16,43 +17,78 @@ import requests
 from common import ISTANBUL, env, load_state, save_state, send_telegram, to_turkish
 
 STATE = "state_delist.json"
-URL = "https://www.binance.com/bapi/composite/v1/public/cms/article/list/query"
-KEEP_SEEN = 300
+KEEP_SEEN = 1000
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      "Accept": "application/json"}
 
 
-def fetch_articles() -> list[dict]:
-    r = requests.get(
-        URL,
-        params={"type": 1, "catalogId": 161, "pageNo": 1, "pageSize": 20},
-        headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                          "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-            "Accept": "application/json",
-            "lang": "en",
-        },
-        timeout=30,
-    )
+def get_json(url: str, params: dict, extra_headers: dict | None = None) -> dict:
+    r = requests.get(url, params=params, headers={**UA, **(extra_headers or {})}, timeout=30)
     if r.status_code != 200:
-        raise SystemExit(f"HATA: Binance duyuruları alınamadı: HTTP {r.status_code} {r.text[:200]}")
-    catalogs = (r.json().get("data") or {}).get("catalogs") or []
-    articles = [a for c in catalogs for a in c.get("articles") or []]
-    return sorted(articles, key=lambda a: a.get("releaseDate") or 0)
+        raise RuntimeError(f"HTTP {r.status_code} {r.text[:150]}")
+    return r.json()
 
 
-def format_article(a: dict) -> str:
-    title = a.get("title", "").strip()
+def binance() -> list[dict]:
+    data = get_json("https://www.binance.com/bapi/composite/v1/public/cms/article/list/query",
+                    {"type": 1, "catalogId": 161, "pageNo": 1, "pageSize": 20}, {"lang": "en"})
+    arts = [a for c in (data.get("data") or {}).get("catalogs") or [] for a in c.get("articles") or []]
+    return [{"id": a["code"], "title": a.get("title", ""), "time": a.get("releaseDate"),
+             "url": f"https://www.binance.com/tr/support/announcement/detail/{a['code']}"} for a in arts]
+
+
+def bybit() -> list[dict]:
+    data = get_json("https://api.bybit.com/v5/announcements/index",
+                    {"locale": "en-US", "type": "delistings", "limit": 20})
+    items = (data.get("result") or {}).get("list") or []
+    return [{"id": i.get("url") or i.get("title"), "title": i.get("title", ""),
+             "time": i.get("publishTime") or i.get("dateTimestamp"), "url": i.get("url", "")} for i in items]
+
+
+def okx() -> list[dict]:
+    data = get_json("https://www.okx.com/api/v5/support/announcements",
+                    {"annType": "announcements-delistings"})
+    items = [d for block in data.get("data") or [] for d in block.get("details") or []]
+    return [{"id": i.get("url") or i.get("title"), "title": i.get("title", ""),
+             "time": int(i["pTime"]) if i.get("pTime") else None, "url": i.get("url", "")} for i in items]
+
+
+def bitget() -> list[dict]:
+    data = get_json("https://api.bitget.com/api/v2/public/annoucements",
+                    {"annType": "symbol_delisting", "language": "en_US"})
+    items = data.get("data") or []
+    return [{"id": str(i.get("annId") or i.get("annUrl")), "title": i.get("annTitle", ""),
+             "time": int(i["cTime"]) if i.get("cTime") else None, "url": i.get("annUrl", "")} for i in items]
+
+
+def kucoin() -> list[dict]:
+    data = get_json("https://api.kucoin.com/api/v3/announcements",
+                    {"annType": "delistings", "lang": "en_US", "pageSize": 20})
+    items = (data.get("data") or {}).get("items") or []
+    return [{"id": str(i.get("annId")), "title": i.get("annTitle", ""),
+             "time": i.get("cTime"), "url": i.get("annUrl", "")} for i in items]
+
+
+EXCHANGES = {"Binance": binance, "Bybit": bybit, "OKX": okx, "Bitget": bitget, "KuCoin": kucoin}
+
+
+def format_item(exchange: str, item: dict) -> str:
+    title = item["title"].strip()
     when = ""
-    if a.get("releaseDate"):
-        when = datetime.fromtimestamp(a["releaseDate"] / 1000, timezone.utc) \
+    if item.get("time"):
+        when = datetime.fromtimestamp(int(item["time"]) / 1000, timezone.utc) \
             .astimezone(ISTANBUL).strftime("%d.%m %H:%M")
-    link = f"https://www.binance.com/tr/support/announcement/detail/{a.get('code')}"
-    return "\n".join(x for x in [
-        "⚠️ <b>Binance delist duyurusu</b>",
+    lines = [
+        f"⚠️ <b>{exchange} delist duyurusu</b>",
         f"<b>{html.escape(to_turkish(title))}</b>",
         f"<i>{html.escape(title)}</i>",
-        f"🕒 {when}" if when else "",
-        f'<a href="{link}">Duyuruyu aç</a>',
-    ] if x)
+    ]
+    if when:
+        lines.append(f"🕒 {when}")
+    if item.get("url"):
+        lines.append(f'<a href="{html.escape(item["url"], quote=True)}">Duyuruyu aç</a>')
+    return "\n".join(lines)
 
 
 def main() -> None:
@@ -60,28 +96,42 @@ def main() -> None:
     if not thread_id:
         print("DELIST_THREAD_ID ayarlanmamış, delist adımı atlandı.")
         return
-    articles = fetch_articles()
-    print(f"Binance'ten {len(articles)} delist duyurusu alındı.")
 
     state = load_state(STATE)
-    first_run = "seen" not in state
     seen = list(state.get("seen", []))
     seen_set = set(seen)
+    # Eski sürümde yalnızca Binance vardı; onun kayıtları önek olmadan tutuluyordu.
+    started = set(state.get("started", ["Binance"] if seen else []))
 
-    if first_run:
-        seen = [a["code"] for a in articles]
-        print("İlk çalıştırma: mevcut duyurular işaretlendi, bundan sonrakiler gönderilecek.")
-    else:
+    for exchange, fetch in EXCHANGES.items():
+        try:
+            items = [i for i in fetch() if i.get("id")]
+        except Exception as exc:
+            print(f"{exchange} okunamadı: {exc}")
+            continue
+        items.sort(key=lambda i: int(i.get("time") or 0))
+        keys = [(i, f"{exchange}:{i['id']}") for i in items]
+        print(f"{exchange}: {len(items)} delist duyurusu alındı.")
+
+        if exchange not in started:
+            seen.extend(k for _, k in keys)
+            started.add(exchange)
+            print(f"{exchange}: ilk çalıştırma, mevcut duyurular işaretlendi.")
+            continue
+
         sent = 0
-        for a in articles:
-            if a.get("code") in seen_set:
+        for item, key in keys:
+            legacy = item["id"] if exchange == "Binance" else None
+            if key in seen_set or (legacy and legacy in seen_set):
                 continue
-            if not send_telegram(format_article(a), thread_id):
+            if not send_telegram(format_item(exchange, item), thread_id):
                 break
-            seen.append(a["code"])
+            seen.append(key)
+            seen_set.add(key)
             sent += 1
-        print(f"{sent} yeni delist duyurusu gönderildi.")
-    save_state(STATE, {"seen": seen[-KEEP_SEEN:]})
+        print(f"{exchange}: {sent} yeni duyuru gönderildi.")
+
+    save_state(STATE, {"started": sorted(started), "seen": seen[-KEEP_SEEN:]})
 
 
 if __name__ == "__main__":
