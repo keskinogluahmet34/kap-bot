@@ -150,7 +150,7 @@ def send_telegram(token: str, chat_id: str, thread_id: str, text: str) -> bool:
 # Konu (subject) bu ifadelerden birini içeriyorsa bildirim önemli sayılır.
 IMPORTANT_SUBJECTS = [
     "yeni iş ilişkisi", "sermaye artırımı", "kar payı", "kâr payı",
-    "payların geri alınması", "pay alım satım bildirimi", "finansal rapor",
+    "pay alım satım bildirimi", "finansal rapor",
     "duran varlık", "birleşme", "bölünme", "devralma", "önemli nitelikte",
     "kredi derecelendirme", "ortaklık yapısı", "pay satış", "halka arz",
     "ihale", "sözleşme", "yatırım", "işlem yasağı", "tedbir", "iflas", "konkordato",
@@ -160,12 +160,13 @@ NOISE_SUBJECTS = [
     "genel bilgi formu", "esas sözleşme", "varant", "borçlanma aracı", "kira sertifika",
     "fon kurucusu", "yatırım fonu", "sorumluluk beyanı", "genel kurul", "kurumsal yönetim",
     "sürdürülebilirlik", "faaliyet raporu", "yatırım kuruluşu",
+    "payların geri alınması", "geri alım",
 ]
 # "Özel Durum Açıklaması (Genel)" gibi genel bildirimlerde özete bakılır.
 IMPORTANT_WORDS = [
     "iş ilişkisi", "sözleşme", "ihale", "sipariş", "yatırım", "kapasite", "satın al",
     "satış", "birleşme", "dava", "ceza", "iflas", "konkordato", "temettü", "kar payı",
-    "kâr payı", "sermaye", "bedelsiz", "geri alım", "teşvik", "ruhsat", "lisans",
+    "kâr payı", "sermaye", "bedelsiz", "teşvik", "ruhsat", "lisans",
     "anlaşma", "ihracat", "fabrika", "tesis", "maden", "keşif", "onay",
 ]
 
