@@ -78,7 +78,8 @@ def kucoin() -> list[dict]:
              "time": i.get("cTime"), "url": i.get("annUrl", "")} for i in items]
 
 
-EXCHANGES = {"Binance": binance, "Bybit": bybit, "OKX": okx, "Bitget": bitget, "KuCoin": kucoin}
+# Sadece Binance takip ediliyor. Diğer borsaları eklemek için buraya yazın, örn. "OKX": okx
+EXCHANGES = {"Binance": binance}
 
 
 def format_item(exchange: str, item: dict) -> str:
