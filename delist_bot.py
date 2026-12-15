@@ -39,8 +39,16 @@ def binance() -> list[dict]:
 
 
 def bybit() -> list[dict]:
-    data = get_json("https://api.bybit.com/v5/announcements/index",
-                    {"locale": "en-US", "type": "delistings", "limit": 20})
+    data, last_exc = None, None
+    for host in ("api.bybit.com", "api.bytick.com", "api.bybit.nl", "api.byhkbit.com"):  # yedek adresler
+        try:
+            data = get_json(f"https://{host}/v5/announcements/index",
+                            {"locale": "en-US", "type": "delistings", "limit": 20})
+            break
+        except Exception as exc:
+            last_exc = exc
+    if data is None:
+        raise RuntimeError(last_exc)
     items = (data.get("result") or {}).get("list") or []
     return [{"id": i.get("url") or i.get("title"), "title": i.get("title", ""),
              "time": i.get("publishTime") or i.get("dateTimestamp"), "url": i.get("url", "")} for i in items]
