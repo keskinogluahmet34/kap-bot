@@ -152,7 +152,7 @@ IMPORTANT_SUBJECTS = [
     "yeni iş ilişkisi", "sermaye artırımı", "kar payı", "kâr payı",
     "pay alım satım bildirimi", "finansal rapor",
     "duran varlık", "birleşme", "bölünme", "devralma", "önemli nitelikte",
-    "kredi derecelendirme", "ortaklık yapısı", "pay satış", "halka arz",
+    "ortaklık yapısı", "pay satış", "halka arz",
     "ihale", "sözleşme", "yatırım", "işlem yasağı", "tedbir", "iflas", "konkordato",
 ]
 # Bu ifadeleri içeren konular her zaman elenir.
@@ -160,14 +160,20 @@ NOISE_SUBJECTS = [
     "genel bilgi formu", "esas sözleşme", "varant", "borçlanma aracı", "kira sertifika",
     "fon kurucusu", "yatırım fonu", "sorumluluk beyanı", "genel kurul", "kurumsal yönetim",
     "sürdürülebilirlik", "faaliyet raporu", "yatırım kuruluşu",
-    "payların geri alınması", "geri alım",
+    "payların geri alınması", "geri alım", "kredi derecelendirme",
+]
+# Özetinde bunlar geçen bildirimler de elenir (yönetici atamaları, şube açılışları vb.)
+NOISE_SUMMARY = [
+    "yatırımcı ilişkileri", "şube", "bağımsız denetim", "toplu iş sözleşmesi",
+    "sürdürülebilirlik", "fon kullanım raporu", "görevlendirilmesi", "atanması",
+    "atamasına", "kurumsal yönetim", "genel kurul toplantı",
 ]
 # "Özel Durum Açıklaması (Genel)" gibi genel bildirimlerde özete bakılır.
 IMPORTANT_WORDS = [
-    "iş ilişkisi", "sözleşme", "ihale", "sipariş", "yatırım", "kapasite", "satın al",
+    "iş ilişkisi", "sözleşme", "ihale", "sipariş", "yatırımı", "kapasite", "satın al",
     "satış", "birleşme", "dava", "ceza", "iflas", "konkordato", "temettü", "kar payı",
-    "kâr payı", "sermaye", "bedelsiz", "teşvik", "ruhsat", "lisans",
-    "anlaşma", "ihracat", "fabrika", "tesis", "maden", "keşif", "onay",
+    "kâr payı", "bedelli", "bedelsiz", "teşvik", "ruhsat", "lisans", "para cezası",
+    "anlaşma", "ihracat", "fabrika", "tesis", "maden", "keşif", "santral",
 ]
 
 
@@ -180,6 +186,8 @@ def is_important(row: dict) -> bool:
         return True
     subject = _low(row.get("subject"))
     if any(n in subject for n in NOISE_SUBJECTS):
+        return False
+    if any(n in _low(row.get("summary")) for n in NOISE_SUMMARY):
         return False
     if any(k in subject for k in IMPORTANT_SUBJECTS):
         return True
