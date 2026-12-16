@@ -227,8 +227,6 @@ def digest_message(events: list[dict], day) -> str:
         lines.append(f"🕒 <b>{t}</b> {e['flag']} {html.escape(title)}")
         if extra:
             lines.append(f"      {extra}")
-    lines.append("")
-    lines.append("Saatler TSİ. Sonuçlar açıklandıkça ayrı mesajla gelecek.")
     return "\n".join(lines)
 
 
