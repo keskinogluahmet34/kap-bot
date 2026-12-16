@@ -3,6 +3,7 @@
 Her veri için iki mesaj:
   1. Açıklanmadan önce hatırlatma (varsayılan 2 saat önce)
   2. Açıklanınca sonuç (açıklanan, beklenti, önceki)
+  Ayrıca her sabah 08:00'de (FX_DIGEST_HOUR) günün önemli verileri tek liste halinde gelir.
 
 Kaynak: önce TradingView ekonomik takvimi denenir; erişilemezse Investing.com kullanılır.
 
@@ -212,13 +213,48 @@ def result_message(e: dict) -> str:
 
 # ---------------------------------------------------------------- Ana akış
 
+def digest_message(events: list[dict], day) -> str:
+    lines = [f"📅 <b>Bugünün önemli verileri</b> — {day:%d.%m.%Y}", ""]
+    if not events:
+        lines.append("Bugün önemli (3 yıldızlı) veri yok.")
+    for e in events:
+        t = e["time"].astimezone(ISTANBUL).strftime("%H:%M")
+        title = to_turkish(e["title"]) if e.get("translate") else e["title"]
+        extra = " · ".join(x for x in (
+            f"Beklenti: {e['forecast']}" if e["forecast"] else "",
+            f"Önceki: {e['previous']}" if e["previous"] else "",
+        ) if x)
+        lines.append(f"🕒 <b>{t}</b> {e['flag']} {html.escape(title)}")
+        if extra:
+            lines.append(f"      {extra}")
+    lines.append("")
+    lines.append("Saatler TSİ. Sonuçlar açıklandıkça ayrı mesajla gelecek.")
+    return "\n".join(lines)
+
+
+def send_daily_digest(events: list[dict], now: datetime, state: dict, thread_id: str) -> None:
+    """Her sabah (varsayılan 08:00 TSİ) günün önemli verilerini tek mesajda gönderir."""
+    local = now.astimezone(ISTANBUL)
+    hour = int(env("FX_DIGEST_HOUR") or 8)
+    today = local.date()
+    if local.hour < hour or state.get("digest_date") == str(today):
+        return
+    todays = [e for e in events if e["time"].astimezone(ISTANBUL).date() == today]
+    if not todays and today.weekday() >= 5:      # hafta sonu boşsa mesaj atma
+        state["digest_date"] = str(today)
+        return
+    if send_telegram(digest_message(todays, today), thread_id):
+        state["digest_date"] = str(today)
+        print(f"Günlük liste gönderildi ({len(todays)} veri).")
+
+
 def main() -> None:
     thread_id = env("FX_THREAD_ID")
     if not thread_id:
         print("FX_THREAD_ID ayarlanmamış, FX adımı atlandı.")
         return
     min_stars = int(env("FX_MIN_STARS") or 2)
-    remind = timedelta(hours=float(env("FX_REMIND_HOURS") or 1))
+    remind = timedelta(hours=float(env("FX_REMIND_HOURS") or 0))  # 0 = tek tek hatırlatma yok
     now = datetime.now(timezone.utc)
 
     # TradingView daha kararlı olduğu için önce o denenir; olmazsa Investing.
@@ -253,6 +289,9 @@ def main() -> None:
         key = f"{e['time']:%Y%m%d%H%M}|{e['flag']}"
         group_size[key] = group_size.get(key, 0) + 1
 
+    if not first_run:
+        send_daily_digest(events, now, state, thread_id)
+
     stamp = now.isoformat()
     sent = 0
     for e in events:
@@ -270,6 +309,8 @@ def main() -> None:
         if eid not in reminded:
             if slots_rem.get(slot, 0) >= group_size[slot]:
                 reminded[eid] = stamp          # başka kaynaktan zaten hatırlatıldı
+            elif not remind:
+                reminded[eid] = stamp          # tek tek hatırlatma kapalı (günlük liste var)
             elif now < when <= now + remind:
                 if send_telegram(reminder_message(e), thread_id):
                     reminded[eid] = stamp
@@ -291,6 +332,7 @@ def main() -> None:
     cut_slot = (now - timedelta(days=3)).strftime("%Y%m%d%H%M")
     save_state(STATE, {
         "source": source,
+        "digest_date": state.get("digest_date", ""),
         "reminded": {k: v for k, v in reminded.items() if v >= cutoff},
         "reported": {k: v for k, v in reported.items() if v >= cutoff},
         "slots_reminded": {k: v for k, v in slots_rem.items() if k[:12] >= cut_slot},
