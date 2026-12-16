@@ -226,8 +226,15 @@ def main() -> None:
             break
         index = int(row["disclosureIndex"])
         if wanted(row):
-            if not send_telegram(token, chat_id, thread_id, format_message(row)):
+            text = format_message(row)
+            if not send_telegram(token, chat_id, thread_id, text):
                 break  # gönderilemeyeni bir sonraki çalıştırmada tekrar dene
+            # Ek gruplar: EXTRA_DESTINATIONS="chat_id:konu_no,chat_id:konu_no"
+            for part in env("EXTRA_DESTINATIONS").split(","):
+                if part.strip():
+                    extra_chat, _, extra_thread = part.strip().rpartition(":")
+                    send_telegram(token, extra_chat, extra_thread, text)
+                    time.sleep(SEND_DELAY)
             sent += 1
             time.sleep(SEND_DELAY)
         state["last_index"] = index
