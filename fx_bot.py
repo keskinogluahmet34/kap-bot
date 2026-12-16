@@ -4,12 +4,12 @@ Her veri için iki mesaj:
   1. Açıklanmadan önce hatırlatma (varsayılan 2 saat önce)
   2. Açıklanınca sonuç (açıklanan, beklenti, önceki)
 
-Kaynak: önce Investing.com denenir; erişilemezse TradingView ekonomik takvimi kullanılır.
+Kaynak: önce TradingView ekonomik takvimi denenir; erişilemezse Investing.com kullanılır.
 
 Ayarlar:
   FX_THREAD_ID     FX konusunun numarası (zorunlu, yoksa adım atlanır)
   FX_MIN_STARS     En az kaç yıldız (varsayılan 2)
-  FX_REMIND_HOURS  Kaç saat önce hatırlatılsın (varsayılan 2)
+  FX_REMIND_HOURS  Kaç saat önce hatırlatılsın (varsayılan 1)
 """
 
 from __future__ import annotations
@@ -218,11 +218,12 @@ def main() -> None:
         print("FX_THREAD_ID ayarlanmamış, FX adımı atlandı.")
         return
     min_stars = int(env("FX_MIN_STARS") or 2)
-    remind = timedelta(hours=float(env("FX_REMIND_HOURS") or 2))
+    remind = timedelta(hours=float(env("FX_REMIND_HOURS") or 1))
     now = datetime.now(timezone.utc)
 
+    # TradingView daha kararlı olduğu için önce o denenir; olmazsa Investing.
     events, source = None, ""
-    for name, fetch in (("Investing", fetch_investing), ("TradingView", fetch_tradingview)):
+    for name, fetch in (("TradingView", fetch_tradingview), ("Investing", fetch_investing)):
         try:
             events, source = fetch(now, min_stars), name
             break
@@ -234,44 +235,66 @@ def main() -> None:
     print(f"{source}: {len(events)} olay alındı ({min_stars}+ yıldız).")
 
     state = load_state(STATE)
-    first_run = not state or state.get("source") != source
-    reminded = set(state.get("reminded", []))
-    reported = set(state.get("reported", []))
+    first_run = not state
 
+    def as_dict(value) -> dict:
+        # Eski sürüm listeleri tutuyordu; yeni sürüm kimlik -> zaman tutar.
+        if isinstance(value, dict):
+            return dict(value)
+        return {k: now.isoformat() for k in value or []}
+
+    reminded = as_dict(state.get("reminded"))
+    reported = as_dict(state.get("reported"))
+    # Kaynak değişse bile aynı olay iki kez bildirilmesin diye "saat + ülke" bazında sayaç.
+    slots_rem = dict(state.get("slots_reminded", {}))
+    slots_rep = dict(state.get("slots_reported", {}))
+    group_size: dict[str, int] = {}
+    for e in events:
+        key = f"{e['time']:%Y%m%d%H%M}|{e['flag']}"
+        group_size[key] = group_size.get(key, 0) + 1
+
+    stamp = now.isoformat()
     sent = 0
     for e in events:
         if sent >= MAX_PER_RUN:
             break
         eid, when = e["id"], e["time"]
+        slot = f"{when:%Y%m%d%H%M}|{e['flag']}"
         if first_run:
-            # Geçmiş olayları sessizce işaretle; grubu eski verilerle doldurma.
             if when <= now:
-                reminded.add(eid)
+                reminded[eid] = stamp
                 if e["actual"]:
-                    reported.add(eid)
+                    reported[eid] = stamp
             continue
 
         if eid not in reminded:
-            if now < when <= now + remind:
+            if slots_rem.get(slot, 0) >= group_size[slot]:
+                reminded[eid] = stamp          # başka kaynaktan zaten hatırlatıldı
+            elif now < when <= now + remind:
                 if send_telegram(reminder_message(e), thread_id):
-                    reminded.add(eid)
+                    reminded[eid] = stamp
+                    slots_rem[slot] = slots_rem.get(slot, 0) + 1
                     sent += 1
             elif when <= now:
-                reminded.add(eid)  # hatırlatma zamanı kaçtıysa atla
+                reminded[eid] = stamp          # hatırlatma zamanı kaçtıysa atla
 
         if e["actual"] and eid not in reported and when <= now:
-            if now - when < timedelta(hours=6):
-                if send_telegram(result_message(e), thread_id):
-                    reported.add(eid)
-                    sent += 1
-            else:
-                reported.add(eid)
+            if slots_rep.get(slot, 0) >= group_size[slot] or now - when >= timedelta(hours=6):
+                reported[eid] = stamp
+            elif send_telegram(result_message(e), thread_id):
+                reported[eid] = stamp
+                slots_rep[slot] = slots_rep.get(slot, 0) + 1
+                sent += 1
 
-    current = {e["id"] for e in events}
+    # 3 günden eski kayıtları temizle
+    cutoff = (now - timedelta(days=3)).isoformat()
+    cut_slot = (now - timedelta(days=3)).strftime("%Y%m%d%H%M")
     save_state(STATE, {
         "source": source,
-        "reminded": sorted(reminded & current),
-        "reported": sorted(reported & current),
+        "reminded": {k: v for k, v in reminded.items() if v >= cutoff},
+        "reported": {k: v for k, v in reported.items() if v >= cutoff},
+        "slots_reminded": {k: v for k, v in slots_rem.items() if k[:12] >= cut_slot},
+        "slots_reported": {k: v for k, v in slots_rep.items() if k[:12] >= cut_slot},
     })
     print("İlk çalıştırma: geçmiş olaylar işaretlendi." if first_run else f"{sent} mesaj gönderildi.")
 
