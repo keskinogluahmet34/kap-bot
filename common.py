@@ -52,10 +52,30 @@ def to_turkish(text: str) -> str:
         return text
 
 
+def extra_destinations() -> list[tuple[str, str]]:
+    """EXTRA_DESTINATIONS: ek gruplar, "chat_id:konu_no" biçiminde, virgülle ayrılmış."""
+    out = []
+    for part in env("EXTRA_DESTINATIONS").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        chat, _, thread = part.rpartition(":") if part.count(":") else (part, "", "")
+        out.append((chat or part, thread))
+    return out
+
+
 def send_telegram(text: str, thread_id: str = "") -> bool:
+    ok = _send(text, env("CHAT_ID", required=True), thread_id)
+    if ok:
+        for chat, thread in extra_destinations():  # ek gruplara da gönder (hata ana akışı durdurmaz)
+            _send(text, chat, thread)
+    return ok
+
+
+def _send(text: str, chat_id: str, thread_id: str = "") -> bool:
     token = env("TELEGRAM_TOKEN", required=True)
     payload = {
-        "chat_id": env("CHAT_ID", required=True),
+        "chat_id": chat_id,
         "text": text,
         "parse_mode": "HTML",
         "disable_web_page_preview": True,
