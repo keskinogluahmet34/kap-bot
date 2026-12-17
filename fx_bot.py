@@ -1,4 +1,4 @@
-"""Önemli ekonomik verileri (2 ve 3 yıldız) Telegram'daki FX konusuna gönderir.
+"""Forex Factory'nin kırmızı (High) etkili verilerini Telegram'daki FX konusuna gönderir.
 
 Her veri için iki mesaj:
   1. Açıklanmadan önce hatırlatma (varsayılan 2 saat önce)
@@ -168,6 +168,7 @@ def fetch_tradingview(now: datetime, min_stars: int) -> list[dict]:
             "translate": True,
             "flag": flag_for_country(code),
             "where": " ".join(x for x in (code, e.get("currency") or "") if x),
+            "currency": e.get("currency") or "",
             "stars": stars,
             "actual": fmt(e, "actual"),
             "forecast": fmt(e, "forecast"),
@@ -177,10 +178,73 @@ def fetch_tradingview(now: datetime, min_stars: int) -> list[dict]:
     return events
 
 
+# ---------------------------------------------------------------- Forex Factory
+
+FF_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+
+
+def fetch_forexfactory_high() -> list[dict]:
+    """Forex Factory haftalık takviminden sadece kırmızı (High) etkili olaylar."""
+    r = requests.get(FF_URL, headers={"User-Agent": UA}, timeout=30)
+    if r.status_code != 200:
+        raise RuntimeError(f"Forex Factory HTTP {r.status_code}")
+    out = []
+    for e in r.json():
+        if e.get("impact") != "High" or not e.get("date"):
+            continue
+        when = datetime.fromisoformat(e["date"]).astimezone(timezone.utc)
+        cur = e.get("country", "")
+        out.append({
+            "key": f"ff{when:%Y%m%d%H%M}|{cur}|{e.get('title', '')}",
+            "time": when.isoformat(),
+            "title": e.get("title", ""),
+            "currency": cur,
+            "forecast": e.get("forecast", "") or "",
+            "previous": e.get("previous", "") or "",
+        })
+    return out
+
+
+def _num(text: str):
+    m = re.search(r"-?\d+(?:[.,]\d+)?", str(text or ""))
+    return float(m.group(0).replace(",", ".")) if m else None
+
+
+def match_actual(ff: dict, tv_events: list[dict]) -> dict | None:
+    """Forex Factory olayını aynı saat + para birimindeki TradingView olayıyla eşleştirir."""
+    when = datetime.fromisoformat(ff["time"])
+    cands = [t for t in tv_events
+             if t.get("currency") == ff["currency"] and abs((t["time"] - when).total_seconds()) <= 120]
+    if not cands:
+        return None
+    if len(cands) == 1:
+        return cands[0]
+    f = _num(ff["forecast"])
+    if f is not None:
+        same = [t for t in cands if _num(t["forecast"]) == f]
+        if len(same) == 1:
+            return same[0]
+    p = _num(ff["previous"])
+    if p is not None:
+        same = [t for t in cands if _num(t["previous"]) == p]
+        if len(same) == 1:
+            return same[0]
+    return None   # emin değilsek yanlış rakam göndermeyelim
+
+
+def ff_to_event(ff: dict) -> dict:
+    return {
+        "id": ff["key"], "time": datetime.fromisoformat(ff["time"]), "title": ff["title"],
+        "translate": True, "flag": CURRENCY_FLAGS.get(ff["currency"], "🌐"),
+        "where": ff["currency"], "currency": ff["currency"], "stars": 3,
+        "actual": "", "forecast": ff["forecast"], "previous": ff["previous"], "verdict": "",
+    }
+
+
 # ---------------------------------------------------------------- Mesajlar
 
 def header(e: dict) -> str:
-    stars = "⭐" * e["stars"]
+    stars = "🔴" if str(e.get("id", "")).startswith("ff") else "⭐" * e["stars"]
     where = f" · {html.escape(e['where'])}" if e["where"] else ""
     title = to_turkish(e["title"]) if e.get("translate") else e["title"]
     return f"{e['flag']} <b>{html.escape(title)}</b>\n{stars}{where}"
@@ -216,7 +280,7 @@ def result_message(e: dict) -> str:
 def digest_message(events: list[dict], day) -> str:
     lines = [f"📅 <b>Bugünün önemli verileri</b> — {day:%d.%m.%Y}", ""]
     if not events:
-        lines.append("Bugün önemli (3 yıldızlı) veri yok.")
+        lines.append("Bugün önemli veri yok.")
     for e in events:
         t = e["time"].astimezone(ISTANBUL).strftime("%H:%M")
         title = to_turkish(e["title"]) if e.get("translate") else e["title"]
@@ -251,92 +315,62 @@ def main() -> None:
     if not thread_id:
         print("FX_THREAD_ID ayarlanmamış, FX adımı atlandı.")
         return
-    min_stars = int(env("FX_MIN_STARS") or 2)
-    remind = timedelta(hours=float(env("FX_REMIND_HOURS") or 0))  # 0 = tek tek hatırlatma yok
     now = datetime.now(timezone.utc)
-
-    # TradingView daha kararlı olduğu için önce o denenir; olmazsa Investing.
-    events, source = None, ""
-    for name, fetch in (("TradingView", fetch_tradingview), ("Investing", fetch_investing)):
-        try:
-            events, source = fetch(now, min_stars), name
-            break
-        except Exception as exc:  # bir kaynak çalışmazsa diğerine geç
-            print(f"{name} kullanılamadı: {exc}")
-    if events is None:
-        raise SystemExit("HATA: Hiçbir ekonomik takvim kaynağına ulaşılamadı.")
-    events.sort(key=lambda e: e["time"])
-    print(f"{source}: {len(events)} olay alındı ({min_stars}+ yıldız).")
-
     state = load_state(STATE)
-    first_run = not state
+    first_run = not state.get("ff_high_fetched")
+    reported = dict(state.get("reported_ff", {}))
 
-    def as_dict(value) -> dict:
-        # Eski sürüm listeleri tutuyordu; yeni sürüm kimlik -> zaman tutar.
-        if isinstance(value, dict):
-            return dict(value)
-        return {k: now.isoformat() for k in value or []}
+    # Forex Factory listesini saatte en fazla bir kez yenile (site istek sınırı var)
+    fetched = state.get("ff_high_fetched", "")
+    if not fetched or now - datetime.fromisoformat(fetched) > timedelta(minutes=55):
+        try:
+            state["ff_high"] = fetch_forexfactory_high()
+            state["ff_high_fetched"] = now.isoformat()
+            print(f"Forex Factory: {len(state['ff_high'])} kırmızı olay (bu hafta).")
+        except Exception as exc:
+            print(f"Forex Factory okunamadı: {exc}")
+    high = [ff_to_event(f) for f in state.get("ff_high", [])]
+    high.sort(key=lambda e: e["time"])
 
-    reminded = as_dict(state.get("reminded"))
-    reported = as_dict(state.get("reported"))
-    # Kaynak değişse bile aynı olay iki kez bildirilmesin diye "saat + ülke" bazında sayaç.
-    slots_rem = dict(state.get("slots_reminded", {}))
-    slots_rep = dict(state.get("slots_reported", {}))
-    group_size: dict[str, int] = {}
-    for e in events:
-        key = f"{e['time']:%Y%m%d%H%M}|{e['flag']}"
-        group_size[key] = group_size.get(key, 0) + 1
+    # Sabah listesi
+    if not first_run and high:
+        send_daily_digest(high, now, state, thread_id)
 
-    if not first_run:
-        send_daily_digest(events, now, state, thread_id)
+    # Açıklanan sonuçlar: rakamı TradingView takviminden al
+    due = [e for e in high if e["time"] <= now and e["id"] not in reported
+           and now - e["time"] < timedelta(hours=6)]
+    if first_run:
+        for e in high:
+            if e["time"] <= now:
+                reported[e["id"]] = now.isoformat()
+    elif due:
+        try:
+            tv = fetch_tradingview(now, 1)
+        except Exception as exc:
+            tv = []
+            print(f"TradingView okunamadı: {exc}")
+        for e in due:
+            m = match_actual({"time": e["time"].isoformat(), "currency": e["currency"],
+                              "forecast": e["forecast"], "previous": e["previous"]}, tv)
+            if not m or not m["actual"]:
+                continue                      # henüz açıklanmadı / eşleşmedi, sonra tekrar dene
+            e.update(actual=m["actual"], verdict=m["verdict"])
+            if not e["forecast"] and m["forecast"]:
+                e["forecast"] = m["forecast"]
+            if send_telegram(result_message(e), thread_id):
+                reported[e["id"]] = now.isoformat()
+    for e in high:                             # 6 saati geçenleri bir daha deneme
+        if e["time"] <= now - timedelta(hours=6):
+            reported.setdefault(e["id"], now.isoformat())
 
-    stamp = now.isoformat()
-    sent = 0
-    for e in events:
-        if sent >= MAX_PER_RUN:
-            break
-        eid, when = e["id"], e["time"]
-        slot = f"{when:%Y%m%d%H%M}|{e['flag']}"
-        if first_run:
-            if when <= now:
-                reminded[eid] = stamp
-                if e["actual"]:
-                    reported[eid] = stamp
-            continue
-
-        if eid not in reminded:
-            if slots_rem.get(slot, 0) >= group_size[slot]:
-                reminded[eid] = stamp          # başka kaynaktan zaten hatırlatıldı
-            elif not remind:
-                reminded[eid] = stamp          # tek tek hatırlatma kapalı (günlük liste var)
-            elif now < when <= now + remind:
-                if send_telegram(reminder_message(e), thread_id):
-                    reminded[eid] = stamp
-                    slots_rem[slot] = slots_rem.get(slot, 0) + 1
-                    sent += 1
-            elif when <= now:
-                reminded[eid] = stamp          # hatırlatma zamanı kaçtıysa atla
-
-        if e["actual"] and eid not in reported and when <= now:
-            if slots_rep.get(slot, 0) >= group_size[slot] or now - when >= timedelta(hours=6):
-                reported[eid] = stamp
-            elif send_telegram(result_message(e), thread_id):
-                reported[eid] = stamp
-                slots_rep[slot] = slots_rep.get(slot, 0) + 1
-                sent += 1
-
-    # 3 günden eski kayıtları temizle
-    cutoff = (now - timedelta(days=3)).isoformat()
-    cut_slot = (now - timedelta(days=3)).strftime("%Y%m%d%H%M")
+    cutoff = (now - timedelta(days=8)).isoformat()
     save_state(STATE, {
-        "source": source,
         "digest_date": state.get("digest_date", ""),
-        "reminded": {k: v for k, v in reminded.items() if v >= cutoff},
-        "reported": {k: v for k, v in reported.items() if v >= cutoff},
-        "slots_reminded": {k: v for k, v in slots_rem.items() if k[:12] >= cut_slot},
-        "slots_reported": {k: v for k, v in slots_rep.items() if k[:12] >= cut_slot},
+        "ff_high": state.get("ff_high", []),
+        "ff_high_fetched": state.get("ff_high_fetched", ""),
+        "reported_ff": {k: v for k, v in reported.items() if v >= cutoff},
     })
-    print("İlk çalıştırma: geçmiş olaylar işaretlendi." if first_run else f"{sent} mesaj gönderildi.")
+    print("İlk çalıştırma: geçmiş olaylar işaretlendi." if first_run else "FX tamam.")
 
 
 if __name__ == "__main__":
