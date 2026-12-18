@@ -146,16 +146,16 @@
       "previous": ""
     },
     {
-      "key": "ff202612180330|JPY|BOJ Policy Rate",
-      "time": "2026-12-18T03:30:00+00:00",
+      "key": "ff202612180253|JPY|BOJ Policy Rate",
+      "time": "2026-12-18T02:53:00+00:00",
       "title": "BOJ Policy Rate",
       "currency": "JPY",
       "forecast": "<1.50%",
       "previous": "<1.25%"
     },
     {
-      "key": "ff202612180330|JPY|Monetary Policy Statement",
-      "time": "2026-12-18T03:30:00+00:00",
+      "key": "ff202612180253|JPY|Monetary Policy Statement",
+      "time": "2026-12-18T02:53:00+00:00",
       "title": "Monetary Policy Statement",
       "currency": "JPY",
       "forecast": "",
@@ -170,7 +170,7 @@
       "previous": ""
     }
   ],
-  "ff_high_fetched": "2026-12-18T03:01:03.478766+00:00",
+  "ff_high_fetched": "2026-12-18T04:01:12.399476+00:00",
   "reported_ff": {
     "ff202612141330|CAD|CPI m/m": "2026-12-17T03:10:45.449575+00:00",
     "ff202612141330|CAD|Median CPI y/y": "2026-12-17T03:10:45.449575+00:00",
