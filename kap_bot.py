@@ -146,15 +146,7 @@ def send_telegram(token: str, chat_id: str, thread_id: str, text: str) -> bool:
     return False
 
 
-# --- Önemli bildirim filtresi -------------------------------------------------
-# Konu (subject) bu ifadelerden birini içeriyorsa bildirim önemli sayılır.
-IMPORTANT_SUBJECTS = [
-    "yeni iş ilişkisi", "sermaye artırımı", "kar payı", "kâr payı",
-    "pay alım satım bildirimi", "finansal rapor",
-    "duran varlık", "birleşme", "bölünme", "devralma", "önemli nitelikte",
-    "ortaklık yapısı", "pay satış", "halka arz",
-    "ihale", "sözleşme", "yatırım", "işlem yasağı", "tedbir", "iflas", "konkordato",
-]
+# --- Filtre: yalnızca bedelli/bedelsiz sermaye artırımı ve yeni iş haberleri ---
 # Bu ifadeleri içeren konular her zaman elenir.
 NOISE_SUBJECTS = [
     "genel bilgi formu", "esas sözleşme", "varant", "borçlanma aracı", "kira sertifika",
@@ -162,19 +154,21 @@ NOISE_SUBJECTS = [
     "sürdürülebilirlik", "faaliyet raporu", "yatırım kuruluşu",
     "payların geri alınması", "geri alım", "kredi derecelendirme",
 ]
-# Özetinde bunlar geçen bildirimler de elenir (yönetici atamaları, şube açılışları vb.)
+# Özetinde bunlar geçenler de elenir.
 NOISE_SUMMARY = [
-    "yatırımcı ilişkileri", "şube", "bağımsız denetim", "toplu iş sözleşmesi",
-    "sürdürülebilirlik", "fon kullanım raporu", "görevlendirilmesi", "atanması",
-    "atamasına", "kurumsal yönetim", "genel kurul toplantı",
+    "fon kullanım", "hisse devir", "pay devir", "devir sözleşmesi", "kredi sözleşmesi",
+    "kira sözleşmesi", "kredi kullan", "toplu iş sözleşmesi", "esas sözleşme",
+    "pay alım teklif",
 ]
-# "Özel Durum Açıklaması (Genel)" gibi genel bildirimlerde özete bakılır.
-IMPORTANT_WORDS = [
-    "iş ilişkisi", "sözleşme", "ihale", "sipariş", "yatırımı", "kapasite", "satın al",
-    "satış", "birleşme", "dava", "ceza", "iflas", "konkordato", "temettü", "kar payı",
-    "kâr payı", "bedelli", "bedelsiz", "teşvik", "ruhsat", "lisans", "para cezası",
-    "anlaşma", "ihracat", "fabrika", "tesis", "maden", "keşif", "santral",
+# Yeni iş: bu konular doğrudan gelir.
+NEW_BUSINESS_SUBJECTS = ["yeni iş ilişkisi", "ihale süreci", "ihale sonucu"]
+# Yeni iş: "Özel Durum Açıklaması" gibi genel bildirimlerde özette bunlardan biri aranır.
+NEW_BUSINESS_WORDS = [
+    "iş ilişkisi", "sözleşme imza", "sözleşmesi imza", "sözleşmesinin imza",
+    "sipariş", "ihaleyi kazan", "ihalesini kazan", "ihale kazan", "ihalesi sonuç",
+    "anlaşma imza", "anlaşması imza", "yeni iş", "iş alımı", "iş aldı",
 ]
+CAPITAL_WORDS = ["bedelli", "bedelsiz"]
 
 
 def _low(text) -> str:
@@ -185,15 +179,20 @@ def is_important(row: dict) -> bool:
     if os.environ.get("KAP_ALL", "").strip() == "1":   # filtreyi kapatmak için
         return True
     subject = _low(row.get("subject"))
+    summary = _low(row.get("summary"))
     if any(n in subject for n in NOISE_SUBJECTS):
         return False
-    if any(n in _low(row.get("summary")) for n in NOISE_SUMMARY):
+    if any(n in summary for n in NOISE_SUMMARY):
         return False
-    if any(k in subject for k in IMPORTANT_SUBJECTS):
+    # 1) Bedelli / bedelsiz sermaye artırımı
+    if any(w in summary or w in subject for w in CAPITAL_WORDS):
+        if "sermaye" in subject or "sermaye" in summary or "özel durum" in subject:
+            return True
+    # 2) Yeni iş
+    if any(k in subject for k in NEW_BUSINESS_SUBJECTS):
         return True
     if "özel durum" in subject:
-        summary = _low(row.get("summary"))
-        return any(w in summary for w in IMPORTANT_WORDS)
+        return any(w in summary for w in NEW_BUSINESS_WORDS)
     return False
 
 
