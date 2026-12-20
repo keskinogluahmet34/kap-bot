@@ -2,175 +2,39 @@
   "digest_date": "2026-12-20",
   "ff_high": [
     {
-      "key": "ff202612141330|CAD|CPI m/m",
-      "time": "2026-12-14T13:30:00+00:00",
-      "title": "CPI m/m",
+      "key": "ff202612231330|CAD|GDP m/m",
+      "time": "2026-12-23T13:30:00+00:00",
+      "title": "GDP m/m",
       "currency": "CAD",
-      "forecast": "-0.4%",
-      "previous": "0.2%"
+      "forecast": "0.2%",
+      "previous": "-0.3%"
     },
     {
-      "key": "ff202612141330|CAD|Median CPI y/y",
-      "time": "2026-12-14T13:30:00+00:00",
-      "title": "Median CPI y/y",
-      "currency": "CAD",
-      "forecast": "2.1%",
-      "previous": "2.0%"
-    },
-    {
-      "key": "ff202612141330|CAD|Trimmed CPI y/y",
-      "time": "2026-12-14T13:30:00+00:00",
-      "title": "Trimmed CPI y/y",
-      "currency": "CAD",
-      "forecast": "1.9%",
-      "previous": "1.8%"
-    },
-    {
-      "key": "ff202612150700|GBP|Unemployment Rate",
-      "time": "2026-12-15T07:00:00+00:00",
-      "title": "Unemployment Rate",
-      "currency": "GBP",
-      "forecast": "4.6%",
-      "previous": "4.6%"
-    },
-    {
-      "key": "ff202612151330|USD|Core PPI m/m",
-      "time": "2026-12-15T13:30:00+00:00",
-      "title": "Core PPI m/m",
+      "key": "ff202612231330|USD|Core PCE Price Index m/m",
+      "time": "2026-12-23T13:30:00+00:00",
+      "title": "Core PCE Price Index m/m",
       "currency": "USD",
       "forecast": "0.2%",
       "previous": "0.3%"
     },
     {
-      "key": "ff202612151330|USD|PPI m/m",
-      "time": "2026-12-15T13:30:00+00:00",
-      "title": "PPI m/m",
+      "key": "ff202612231330|USD|Final GDP q/q",
+      "time": "2026-12-23T13:30:00+00:00",
+      "title": "Final GDP q/q",
       "currency": "USD",
-      "forecast": "-0.1%",
-      "previous": "0.3%"
+      "forecast": "4.3%",
+      "previous": "4.3%"
     },
     {
-      "key": "ff202612160700|GBP|CPI y/y",
-      "time": "2026-12-16T07:00:00+00:00",
-      "title": "CPI y/y",
-      "currency": "GBP",
-      "forecast": "3.7%",
-      "previous": "3.6%"
-    },
-    {
-      "key": "ff202612161330|USD|Core Retail Sales m/m",
-      "time": "2026-12-16T13:30:00+00:00",
-      "title": "Core Retail Sales m/m",
-      "currency": "USD",
-      "forecast": "-0.1%",
-      "previous": "0.6%"
-    },
-    {
-      "key": "ff202612161330|USD|Retail Sales m/m",
-      "time": "2026-12-16T13:30:00+00:00",
-      "title": "Retail Sales m/m",
-      "currency": "USD",
-      "forecast": "0.0%",
-      "previous": "0.2%"
-    },
-    {
-      "key": "ff202612162145|NZD|GDP q/q",
-      "time": "2026-12-16T21:45:00+00:00",
-      "title": "GDP q/q",
-      "currency": "NZD",
-      "forecast": "0.5%",
-      "previous": "0.2%"
-    },
-    {
-      "key": "ff202612170030|AUD|Employment Change",
-      "time": "2026-12-17T00:30:00+00:00",
-      "title": "Employment Change",
-      "currency": "AUD",
-      "forecast": "21.5K",
-      "previous": "-43.5K"
-    },
-    {
-      "key": "ff202612170030|AUD|Unemployment Rate",
-      "time": "2026-12-17T00:30:00+00:00",
-      "title": "Unemployment Rate",
-      "currency": "AUD",
-      "forecast": "4.9%",
-      "previous": "4.9%"
-    },
-    {
-      "key": "ff202612171200|GBP|Monetary Policy Summary",
-      "time": "2026-12-17T12:00:00+00:00",
-      "title": "Monetary Policy Summary",
-      "currency": "GBP",
-      "forecast": "",
-      "previous": ""
-    },
-    {
-      "key": "ff202612171200|GBP|MPC Official Bank Rate Votes",
-      "time": "2026-12-17T12:00:00+00:00",
-      "title": "MPC Official Bank Rate Votes",
-      "currency": "GBP",
-      "forecast": "5-0-4",
-      "previous": "9-0-0"
-    },
-    {
-      "key": "ff202612171200|GBP|Official Bank Rate",
-      "time": "2026-12-17T12:00:00+00:00",
-      "title": "Official Bank Rate",
-      "currency": "GBP",
-      "forecast": "4.25%",
-      "previous": "4.00%"
-    },
-    {
-      "key": "ff202612171315|EUR|Main Refinancing Rate",
-      "time": "2026-12-17T13:15:00+00:00",
-      "title": "Main Refinancing Rate",
-      "currency": "EUR",
-      "forecast": "2.90%",
-      "previous": "2.65%"
-    },
-    {
-      "key": "ff202612171315|EUR|Monetary Policy Statement",
-      "time": "2026-12-17T13:15:00+00:00",
-      "title": "Monetary Policy Statement",
-      "currency": "EUR",
-      "forecast": "",
-      "previous": ""
-    },
-    {
-      "key": "ff202612171345|EUR|ECB Press Conference",
-      "time": "2026-12-17T13:45:00+00:00",
-      "title": "ECB Press Conference",
-      "currency": "EUR",
-      "forecast": "",
-      "previous": ""
-    },
-    {
-      "key": "ff202612180253|JPY|BOJ Policy Rate",
-      "time": "2026-12-18T02:53:00+00:00",
-      "title": "BOJ Policy Rate",
-      "currency": "JPY",
-      "forecast": "<1.50%",
-      "previous": "<1.25%"
-    },
-    {
-      "key": "ff202612180253|JPY|Monetary Policy Statement",
-      "time": "2026-12-18T02:53:00+00:00",
-      "title": "Monetary Policy Statement",
-      "currency": "JPY",
-      "forecast": "",
-      "previous": ""
-    },
-    {
-      "key": "ff202612180630|JPY|BOJ Press Conference",
-      "time": "2026-12-18T06:30:00+00:00",
-      "title": "BOJ Press Conference",
+      "key": "ff202612240105|JPY|BOJ Gov Ueda Speaks",
+      "time": "2026-12-24T01:05:00+00:00",
+      "title": "BOJ Gov Ueda Speaks",
       "currency": "JPY",
       "forecast": "",
       "previous": ""
     }
   ],
-  "ff_high_fetched": "2026-12-20T05:25:55.850798+00:00",
+  "ff_high_fetched": "2026-12-20T06:25:37.763492+00:00",
   "reported_ff": {
     "ff202612141330|CAD|CPI m/m": "2026-12-17T03:10:45.449575+00:00",
     "ff202612141330|CAD|Median CPI y/y": "2026-12-17T03:10:45.449575+00:00",
