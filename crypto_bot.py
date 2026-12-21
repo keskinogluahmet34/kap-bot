@@ -30,6 +30,11 @@ MAX_PER_RUN = 15
 KEEP_SEEN = 500
 
 
+def norm(link: str) -> str:
+    """Aynı haber farklı akışlarda farklı ?utm_... ekleriyle gelir; eki atıp tek tip yapar."""
+    return link.split("#")[0].split("?")[0].rstrip("/")
+
+
 def feeds() -> list[tuple[str, str]]:
     custom = [u.strip() for u in env("CRYPTO_FEEDS").split(",") if u.strip()]
     return [(u.split("/")[2].replace("www.", ""), u) for u in custom] or DEFAULT_FEEDS
@@ -46,7 +51,7 @@ def fetch_items() -> list[dict]:
             print(f"{url} okunamadı: {exc}")
             continue
         for it in root.iter("item"):
-            link = (it.findtext("link") or "").strip()
+            link = norm((it.findtext("link") or "").strip())
             if not link or link in seen_links:
                 continue
             seen_links.add(link)
@@ -84,7 +89,7 @@ def main() -> None:
 
     state = load_state(STATE)
     first_run = "seen" not in state
-    seen = list(state.get("seen", []))
+    seen = list(dict.fromkeys(norm(x) for x in state.get("seen", [])))
     seen_set = set(seen)
 
     new_items = [i for i in items if i["link"] not in seen_set]
