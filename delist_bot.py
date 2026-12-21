@@ -122,9 +122,12 @@ def mexc() -> list[dict]:
         aid = href.rsplit("-", 1)[-1]
         items.append({"id": aid, "title": title, "time": None, "url": MEXC + href})
     # ST uyarı tablosu: aynı duyuru ay boyunca güncellenir, her yeni satır ayrı mesaj olur.
-    st = [h for h, t in articles if "st warning" in t.lower()]
-    if st:
-        MEXC_ST["url"] = st[0]
+    # Sayfada eski aylara ait ST duyuruları da görünebiliyor; en yeni (en büyük numaralı) olan seçilir.
+    def _num(h: str) -> int:
+        tail = (h or "").rsplit("-", 1)[-1]
+        return int(tail) if tail.isdigit() else 0
+    candidates = [h for h, t in articles if "st warning" in t.lower()] + [MEXC_ST.get("url") or ""]
+    MEXC_ST["url"] = max(candidates, key=_num) or None
     href = MEXC_ST.get("url")
     if href:
         page = _mexc_page("/en-US" + href)
@@ -146,6 +149,8 @@ def mexc() -> list[dict]:
 
 # Takip edilen borsalar. Eklemek/çıkarmak için bu listeyi düzenleyin (bitget, kucoin de hazır).
 EXCHANGES = {"Binance": binance, "Bybit": bybit, "OKX": okx, "MEXC": mexc}
+# İlk-çalıştırma işaretini sıfırlamak için (ör. MEXC'nin okuma şekli değişti): yeni etiket ver.
+FIRST_RUN_TAG = {"MEXC": "MEXC@2"}
 
 
 def format_item(exchange: str, item: dict) -> str:
@@ -178,10 +183,11 @@ def main() -> None:
     # "started_v2": 21.12.2026'da borsalar yeniden eklendi; Binance dışındakiler ilk turda
     # mevcut duyuruları sadece işaretler (eski duyurular gruba yığılmasın diye).
     started = set(state.get("started_v2", ["Binance"] if seen else []))
-    if state.get("mexc_st"):
+    if state.get("mexc_st") and "MEXC@2" in started:
         MEXC_ST["url"] = state["mexc_st"]
 
     for exchange, fetch in EXCHANGES.items():
+        tag = FIRST_RUN_TAG.get(exchange, exchange)
         try:
             items = [i for i in fetch() if i.get("id")]
         except Exception as exc:
@@ -191,9 +197,9 @@ def main() -> None:
         keys = [(i, f"{exchange}:{i['id']}") for i in items]
         print(f"{exchange}: {len(items)} delist duyurusu alındı.")
 
-        if exchange not in started:
+        if tag not in started:
             seen.extend(k for _, k in keys)
-            started.add(exchange)
+            started.add(tag)
             print(f"{exchange}: ilk çalıştırma, mevcut duyurular işaretlendi.")
             continue
 
