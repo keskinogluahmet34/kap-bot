@@ -1,6 +1,6 @@
 """Kripto borsalarının delist (işlemden kaldırma) duyurularını Telegram'a gönderir.
 
-Borsalar: Binance, Bybit, OKX, Bitget, KuCoin (resmi duyuru servisleri).
+Borsalar: Binance, Bybit, OKX, MEXC (Bitget ve KuCoin de hazır, listede kapalı).
 Bir borsaya ulaşılamazsa o borsa atlanır, diğerleri çalışmaya devam eder.
 
 Ayarlar:
@@ -10,6 +10,7 @@ Ayarlar:
 from __future__ import annotations
 
 import html
+import re
 from datetime import datetime, timezone
 
 import requests
@@ -78,8 +79,73 @@ def kucoin() -> list[dict]:
              "time": i.get("cTime"), "url": i.get("annUrl", "")} for i in items]
 
 
-# Sadece Binance takip ediliyor. Diğer borsaları eklemek için buraya yazın, örn. "OKX": okx
-EXCHANGES = {"Binance": binance}
+MEXC = "https://www.mexc.com"
+FUTURES_WORDS = ("futures", "perpetual")   # MEXC'de günde onlarca vadeli işlem duyurusu çıkıyor; bunlar atlanır
+# MEXC her ay bir "ST Warning" duyurusu açıp ay boyunca yeni coin ekliyor. Duyuru birkaç gün sonra
+# listenin ilk sayfasından düştüğü için son görülen adres state'te saklanır.
+MEXC_ST = {"url": "/announcements/article/mexc-announcement-on-st-warning-december-2026-17827791540061"}
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+
+
+def _mexc_page(path: str) -> str:
+    r = requests.get(MEXC + path, headers={**UA, "Accept": "text/html"}, timeout=30)
+    if r.status_code != 200:
+        raise RuntimeError(f"HTTP {r.status_code}")
+    return r.text
+
+
+def _mexc_list() -> list[tuple[str, str]]:
+    page = _mexc_page("/en-US/announcements/delistings")
+    found, out = set(), []
+    for href, inner in re.findall(r'href="(/announcements/article/[^"?#]+-\d{10,})"[^>]*>([\s\S]{0,600}?)</a>', page):
+        title = _clean(inner)
+        if href in found or not title:
+            continue
+        found.add(href)
+        out.append((href, title))
+    return out
+
+
+def mexc() -> list[dict]:
+    """Spot delist duyuruları + aylık "ST Warning" tablosuna eklenen yeni coinler."""
+    articles = _mexc_list()
+    if not articles:
+        raise RuntimeError("duyuru listesi boş")
+    items = []
+    for href, title in articles:
+        low = title.lower()
+        if "st warning" in low or any(w in low for w in FUTURES_WORDS):
+            continue
+        aid = href.rsplit("-", 1)[-1]
+        items.append({"id": aid, "title": title, "time": None, "url": MEXC + href})
+    # ST uyarı tablosu: aynı duyuru ay boyunca güncellenir, her yeni satır ayrı mesaj olur.
+    st = [h for h, t in articles if "st warning" in t.lower()]
+    if st:
+        MEXC_ST["url"] = st[0]
+    href = MEXC_ST.get("url")
+    if href:
+        page = _mexc_page("/en-US" + href)
+        start = page.find("<table")
+        table = page[start:page.find("</table>", start)] if start >= 0 else ""
+        for row in re.findall(r"<tr[\s\S]*?</tr>", table):
+            cells = [_clean(c) for c in re.findall(r"<t[dh][^>]*>([\s\S]*?)</t[dh]>", row)]
+            if len(cells) < 3 or cells[0].lower().startswith("token"):
+                continue
+            tokens = [x.strip() for x in re.split(r"[,，]", cells[0]) if x.strip()]
+            if not tokens:
+                continue
+            title = (f"Delist uyarısı (ST): {', '.join(tokens)}\n"
+                     f"Uyarı tarihi: {cells[1]} · Tahmini delist: {cells[2]}")
+            items.append({"id": "ST:" + ",".join(sorted(tokens)), "title": title, "time": None,
+                          "url": MEXC + href, "tr": True})
+    return items
+
+
+# Takip edilen borsalar. Eklemek/çıkarmak için bu listeyi düzenleyin (bitget, kucoin de hazır).
+EXCHANGES = {"Binance": binance, "Bybit": bybit, "OKX": okx, "MEXC": mexc}
 
 
 def format_item(exchange: str, item: dict) -> str:
@@ -88,11 +154,11 @@ def format_item(exchange: str, item: dict) -> str:
     if item.get("time"):
         when = datetime.fromtimestamp(int(item["time"]) / 1000, timezone.utc) \
             .astimezone(ISTANBUL).strftime("%d.%m %H:%M")
-    lines = [
-        f"⚠️ <b>{exchange} delist duyurusu</b>",
-        f"<b>{html.escape(to_turkish(title))}</b>",
-        f"<i>{html.escape(title)}</i>",
-    ]
+    lines = [f"⚠️ <b>{exchange} delist duyurusu</b>"]
+    if item.get("tr"):   # zaten Türkçe hazırlanmış (MEXC ST tablosu)
+        lines.append(f"<b>{html.escape(title)}</b>")
+    else:
+        lines += [f"<b>{html.escape(to_turkish(title))}</b>", f"<i>{html.escape(title)}</i>"]
     if when:
         lines.append(f"🕒 {when}")
     if item.get("url"):
@@ -109,8 +175,11 @@ def main() -> None:
     state = load_state(STATE)
     seen = list(state.get("seen", []))
     seen_set = set(seen)
-    # Eski sürümde yalnızca Binance vardı; onun kayıtları önek olmadan tutuluyordu.
-    started = set(state.get("started", ["Binance"] if seen else []))
+    # "started_v2": 21.12.2026'da borsalar yeniden eklendi; Binance dışındakiler ilk turda
+    # mevcut duyuruları sadece işaretler (eski duyurular gruba yığılmasın diye).
+    started = set(state.get("started_v2", ["Binance"] if seen else []))
+    if state.get("mexc_st"):
+        MEXC_ST["url"] = state["mexc_st"]
 
     for exchange, fetch in EXCHANGES.items():
         try:
@@ -140,7 +209,8 @@ def main() -> None:
             sent += 1
         print(f"{exchange}: {sent} yeni duyuru gönderildi.")
 
-    save_state(STATE, {"started": sorted(started), "seen": seen[-KEEP_SEEN:]})
+    save_state(STATE, {"started_v2": sorted(started), "mexc_st": MEXC_ST.get("url"),
+                       "seen": seen[-KEEP_SEEN:]})
 
 
 if __name__ == "__main__":
