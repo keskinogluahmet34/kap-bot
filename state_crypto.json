@@ -1,4 +1,8 @@
 {
+  "sources": [
+    "BeInCrypto",
+    "Cointelegraph"
+  ],
   "seen": [
     "https://cointelegraph.com/news/ledger-hardware-implant-saga-reaches-dubais-virgin-megastore",
     "https://cointelegraph.com/news/binance-hackers-stole-192-tokens-across-11-networks",
@@ -160,6 +164,16 @@
     "https://cointelegraph.com/news/coindesk-sale-talk-surfaces-3-years-after-bullish-takeover",
     "https://cointelegraph.com/news/bitcoin-holds-45k-chip-stocks-fall-investors-us-inflation-data",
     "https://cointelegraph.com/markets/bitcoin-holds-45k-chip-stocks-fall-investors-us-inflation-data",
-    "https://cointelegraph.com/news/gemini-expands-prediction-market-business-crypto-trading-slows"
+    "https://cointelegraph.com/news/gemini-expands-prediction-market-business-crypto-trading-slows",
+    "https://tr.beincrypto.com/grayscale-bitcoin-kuantum-dort-adim",
+    "https://tr.beincrypto.com/eclipse-ana-ag-kapatma-ethereum-katman-2",
+    "https://tr.beincrypto.com/xerox-hissesi-yukselisi-yapay-zeka-siber-saldiri-endiseleri",
+    "https://tr.beincrypto.com/xrp-cuzdanlari-rekor-artis-fiyat-dusus",
+    "https://tr.beincrypto.com/bitcoin-piyasa-uyarisi-mcglone-scaramucci",
+    "https://tr.beincrypto.com/nvidia-cin-aygit-yasagi-intel-yapay-zeka-anlasmalari",
+    "https://tr.beincrypto.com/gunes-enerjisi-hisseleri-wall-street-yukselis-2027",
+    "https://tr.beincrypto.com/zcash-anthropic-kriptografi-zec-yukselisi",
+    "https://tr.beincrypto.com/sp-500-dort-aylik-kayip-serisi",
+    "https://tr.beincrypto.com/bitcoin-kuantum-tehdidi-satoshi-nakamoto-donusu"
   ]
 }
