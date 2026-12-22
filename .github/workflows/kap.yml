@@ -48,7 +48,7 @@ jobs:
         continue-on-error: true
         env:
           FX_THREAD_ID: ${{ secrets.FX_THREAD_ID }}
-          EXTRA_DESTINATIONS: ${{ vars.FX_EXTRA }}
+          EXTRA_DESTINATIONS: "-1004455482823:91"   # HACİM STRATEJİ > FX konusu
           FX_MIN_STARS: ${{ vars.FX_MIN_STARS }}
           FX_REMIND_HOURS: ${{ vars.FX_REMIND_HOURS }}
         run: python fx_bot.py
