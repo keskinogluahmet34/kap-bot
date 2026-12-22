@@ -1,86 +1,121 @@
-"""KAP bildirimlerini Telegram grubundaki bir konuya (topic) gönderen bot.
+"""KAP bildirimlerini önem derecesine göre Telegram'daki KAP konusuna gönderir.
 
-Her çalıştığında KAP'taki bugünkü bildirimleri çeker, daha önce
-gönderilmemiş olanları Telegram'a yollar ve en son gönderilen bildirim
-numarasını state.json dosyasına yazar.
+Yalnızca BIST 100 şirketleri izlenir (WATCHLIST verilirse onlar da eklenir).
 
-Ayarlar ortam değişkenleriyle verilir:
-  TELEGRAM_TOKEN   BotFather'ın verdiği token (zorunlu)
-  CHAT_ID          Grubun chat_id'si, örn. -5444024396 (zorunlu)
-  THREAD_ID        KAP konusunun (topic) numarası (isteğe bağlı)
-  WATCHLIST        Sadece bu hisseler, virgülle: "THYAO,ASELS" (isteğe bağlı)
-  ONLY_ODA         "1" ise sadece Özel Durum Açıklamaları (isteğe bağlı)
+🔴 Anında gönderilenler
+  - Bedelli / bedelsiz / tahsisli sermaye artırımı
+  - Temettü (kâr payı) kararları, pay geri alım PROGRAMI (günlük işlem raporları hariç)
+  - Yeni iş / sözleşme / ihale: tutarı, şirketin son yıllık cirosunun %10'u ve üzeri olanlar
+    (tutar ya da ciro bulunamazsa gönderilmez)
+  - Birleşme, satın alma (iştirak edinimi), varlık satışı
+  - Yönetim kontrolü değişimi, pay alım teklifi
+  - Konkordato, iflas, temerrüt, para cezası, üretimin/faaliyetin durması
+  - İşlem sırası kapatma ve Borsa tedbirleri (brüt takas, tek fiyat vb.)
+  - Bilançolar (satışlar ve net kâr, geçen yılın aynı dönemiyle karşılaştırmalı)
+🟡 Gün sonunda tek mesaj (KAP_DIGEST_TIME, varsayılan 18:30)
+  - Ortak / yönetici pay alım satımları, yatırım ve teşvik haberleri,
+    kredi notu, borçlanma aracı ihraçları
+⚪ Diğer her şey gönderilmez (devre kesici, piyasa yapıcılığı, varant, genel kurul,
+  kupon ödemeleri, "fiyat hareketine ilişkin bilgimiz yoktur" açıklamaları ...)
+
+Aynı çalıştırmada aynı şirketten gelen anlık bildirimler tek mesajda birleştirilir.
+
+Ayarlar (ortam değişkenleri):
+  TELEGRAM_TOKEN, CHAT_ID   zorunlu
+  THREAD_ID                 KAP konusunun numarası
+  EXTRA_DESTINATIONS        ek gruplar "chat_id:konu_no,..."
+  WATCHLIST                 BIST 100'e ek olarak izlenecek hisseler, virgülle
+  KAP_DIGEST_TIME           gün sonu özetinin saati, örn. 18:30
+  KAP_ALL=1                 filtreyi kapatır (tüm bildirimler, tüm şirketler)
 """
 
 from __future__ import annotations
 
 import html
 import json
-import os
+import re
 import sys
 import time
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from datetime import datetime, timedelta
+from xml.etree import ElementTree as ET
 
 import requests
 
-KAP_URL = "https://www.kap.org.tr/tr/api/disclosure/members/byCriteria"
+from common import ISTANBUL, env, load_state, save_state, send_telegram
+
+STATE = "state.json"
+KAP = "https://www.kap.org.tr"
+KAP_URL = f"{KAP}/tr/api/disclosure/members/byCriteria"
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 KAP_HEADERS = {
-    "Origin": "https://www.kap.org.tr",
-    "Referer": "https://www.kap.org.tr/tr/bildirim-sorgu",
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-    ),
+    "Origin": KAP,
+    "Referer": f"{KAP}/tr/bildirim-sorgu",
+    "User-Agent": UA,
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "tr-TR,tr;q=0.9",
     "Content-Type": "application/json",
 }
-STATE_FILE = Path(__file__).with_name("state.json")
-ISTANBUL = timezone(timedelta(hours=3))
-MAX_PER_RUN = 40          # bir çalıştırmada en fazla bu kadar mesaj
-SEND_DELAY = 3.2          # saniye; Telegram grup sınırı dakikada ~20 mesaj
+ISY = "https://www.isyatirim.com.tr/_layouts/15/IsYatirim.Website/Common/Data.aspx/MaliTablo"
+MAX_PER_RUN = 40
+NEW_BIZ_MIN_RATIO = 0.10        # yeni iş tutarı / yıllık ciro
+FIN_WAIT_HOURS = 6              # bilanço rakamları gelmezse bu kadar bekledikten sonra rakamsız gönder
+DIGEST_KEEP = 300
+
+# Borsa İstanbul / KAP'ın 1 Aralık 2026'daki BIST 100 listesi (siteye ulaşılamazsa yedek)
+BIST100_FALLBACK = (
+    "BINHO,AGHOL,AHGAZ,AKBNK,AKCNS,AKFYE,AKSA,AKSEN,ALARK,ALBRK,ALTNY,ANSGR,AEFES,ANHYT,ARCLK,"
+    "ASELS,ASTOR,AYGAZ,BTCIM,BERA,BIMAS,BRSAN,BRYAT,CCOLA,CVKMD,CWENE,CANTE,CIMSA,DOHOL,DOAS,"
+    "ECZYT,EGEEN,EGGUB,ECILC,EKGYO,ENJSA,ENERY,ENKAI,EREGL,EUREN,FENER,FROTO,GWIND,GLYHO,GUBRF,"
+    "GLRMK,GRSEL,SAHOL,HEKTS,ENTRA,ISDMR,ISMEN,KRDMD,KARSN,KATMR,TCKRC,KCAER,KCHOL,KORDS,LMKDC,"
+    "MAVI,MGROS,MPARK,OBAMS,ODAS,OTKAR,OYAKC,PAHOL,PGSUS,PETKM,RYSAS,RGYAS,SASA,SNGYO,SOKM,"
+    "TABGD,TAVHL,TKFEN,TOASO,TRGYO,TRMET,TRENJ,TUKAS,TCELL,TUPRS,TRALT,THYAO,GARAN,HALKB,ISCTR,"
+    "TSKB,TURSG,SISE,VAKBN,TTKOM,TTRAK,ULKER,VESTL,YKBNK,ZOREN"
+).split(",")
 
 
-def env(name: str, required: bool = False) -> str:
-    value = os.environ.get(name, "").strip()
-    if required and not value:
-        sys.exit(f"HATA: {name} ayarlanmamış.")
-    return value
+# ----------------------------------------------------------------------------- yardımcılar
+def low(text) -> str:
+    return str(text or "").replace("I", "ı").replace("İ", "i").lower()
 
 
+def has(text: str, words) -> bool:
+    return any(w in text for w in words)
+
+
+def now() -> datetime:
+    return datetime.now(ISTANBUL)
+
+
+def esc(value) -> str:
+    return html.escape(str(value or "").strip())
+
+
+def link(index) -> str:
+    return f"{KAP}/tr/Bildirim/{index}"
+
+
+def codes_of(row: dict) -> list[str]:
+    raw = f"{row.get('stockCodes') or ''},{row.get('relatedStocks') or ''}"
+    return [c.strip().upper() for c in raw.split(",") if c.strip()]
+
+
+# ----------------------------------------------------------------------------- veri kaynakları
 def fetch_disclosures() -> list[dict]:
-    today = datetime.now(ISTANBUL).date()
+    today = now().date()
     body = {
-        "fromDate": str(today - timedelta(days=1)),
-        "toDate": str(today),
-        "memberType": "",
-        "mkkMemberOidList": [],
-        "inactiveMkkMemberOidList": [],
-        "disclosureClass": "ODA" if env("ONLY_ODA") == "1" else "",
-        "subjectList": [],
-        "isLate": "",
-        "mainSector": "",
-        "sector": "",
-        "subSector": "",
-        "marketOid": "",
-        "index": "",
-        "bdkReview": "",
-        "bdkMemberOidList": [],
-        "year": "",
-        "term": "",
-        "ruleType": "",
-        "period": "",
-        "fromSrc": False,
-        "srcCategory": "",
-        "disclosureIndexList": [],
+        "fromDate": str(today - timedelta(days=1)), "toDate": str(today),
+        "memberType": "", "mkkMemberOidList": [], "inactiveMkkMemberOidList": [],
+        "disclosureClass": "", "subjectList": [], "isLate": "", "mainSector": "", "sector": "",
+        "subSector": "", "marketOid": "", "index": "", "bdkReview": "", "bdkMemberOidList": [],
+        "year": "", "term": "", "ruleType": "", "period": "", "fromSrc": False,
+        "srcCategory": "", "disclosureIndexList": [],
     }
     for attempt in range(3):
         try:
             r = requests.post(KAP_URL, json=body, headers=KAP_HEADERS, timeout=30)
             if r.status_code == 200:
                 data = r.json()
-                # Yanıt bazen doğrudan liste, bazen {"data": [...]} olabiliyor
                 if isinstance(data, dict):
                     data = data.get("data") or data.get("disclosures") or []
                 return [row.get("disclosureBasic", row) for row in data]
@@ -91,163 +126,466 @@ def fetch_disclosures() -> list[dict]:
     sys.exit("HATA: KAP'tan veri alınamadı.")
 
 
-def load_state() -> dict:
-    if STATE_FILE.exists():
-        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+def fetch_bist100() -> list[str]:
+    r = requests.get(f"{KAP}/tr/Endeksler", headers={"User-Agent": UA}, timeout=30)
+    r.raise_for_status()
+    page = r.text.replace('\\"', '"')
+    start = page.find('"code":"XU100"')
+    if start < 0:
+        raise RuntimeError("XU100 bulunamadı")
+    seg = page[start:page.find('"explanation"', start)]
+    codes = re.findall(r'"stockCode":"([^"]+)"', seg)
+    if len(codes) < 90:
+        raise RuntimeError(f"BIST 100 listesi eksik ({len(codes)})")
+    return codes
+
+
+def disclosure_text(index) -> str:
+    """Bildirimin detay sayfasındaki metni düz yazı olarak döndürür."""
+    r = requests.get(link(index), headers={"User-Agent": UA}, timeout=30)
+    r.raise_for_status()
+    t = r.text
+    t = t.replace("\\u003c", "<").replace("\\u003e", ">").replace("\\u0026", "&")
+    t = t.replace('\\"', '"').replace("\\r", " ").replace("\\n", " ").replace("\\t", " ")
+    t = re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>", " ", t)
+    t = re.sub(r"<[^>]+>", " ", t)
+    return re.sub(r"\s+", " ", html.unescape(t))
+
+
+_FX_CACHE: dict = {}
+
+
+def fx_rates() -> dict:
+    """TCMB günlük kurları (1 birim döviz = x TL)."""
+    if _FX_CACHE:
+        return _FX_CACHE
+    r = requests.get("https://www.tcmb.gov.tr/kurlar/today.xml", headers={"User-Agent": UA}, timeout=30)
+    r.raise_for_status()
+    root = ET.fromstring(r.content)
+    rates = {"TRY": 1.0}
+    for cur in root.iter("Currency"):
+        code = cur.get("CurrencyCode")
+        val = (cur.findtext("ForexSelling") or "").strip()
+        unit = float((cur.findtext("Unit") or "1").strip() or 1)
+        if code and val:
+            rates[code] = float(val) / unit
+    _FX_CACHE.update(rates)
+    return rates
+
+
+def isy_table(code: str, periods: list[tuple[int, int]]) -> dict:
+    """İş Yatırım mali tablosu: {(yıl, ay): {"sales": x, "profit": y}}."""
+    params = {"companyCode": code, "exchange": "TRY"}
+    for i, (y, m) in enumerate(periods[:4], start=1):
+        params[f"year{i}"], params[f"period{i}"] = y, m
+    for group in ("XI_29", "UFRS"):
+        params["financialGroup"] = group
+        r = requests.get(ISY, params=params, headers={"User-Agent": UA, "Referer": "https://www.isyatirim.com.tr/"},
+                         timeout=30)
+        r.raise_for_status()
+        rows = (r.json() or {}).get("value") or []
+        if not rows:
+            continue
+        items = {row.get("itemCode"): row for row in rows}
+        out = {}
+        for i, p in enumerate(periods[:4], start=1):
+            def val(item):
+                v = (items.get(item) or {}).get(f"value{i}")
+                try:
+                    return float(v) if v not in (None, "") else None
+                except (TypeError, ValueError):
+                    return None
+            sales = val("3C")
+            if sales is None:
+                sales = val("3A")          # bankalar: faiz gelirleri
+            out[p] = {"sales": sales, "profit": val("3Z")}
+        return out
     return {}
 
 
-def save_state(state: dict) -> None:
-    STATE_FILE.write_text(json.dumps(state, indent=2), encoding="utf-8")
+def annual_revenue(code: str, year: int, cache: dict) -> float | None:
+    hit = cache.get(code)
+    if hit and hit[0] >= year - 2 and hit[2] == now().strftime("%Y-%m"):
+        return hit[1]
+    table = isy_table(code, [(year - 1, 12), (year - 2, 12)])
+    for y in (year - 1, year - 2):
+        s = (table.get((y, 12)) or {}).get("sales")
+        if s:
+            cache[code] = [y, s, now().strftime("%Y-%m")]
+            return s
+    return None
 
 
-def format_message(row: dict) -> str:
-    def esc(value) -> str:
-        return html.escape(str(value or "").strip())
+# ----------------------------------------------------------------------------- tutar okuma
+_CUR = [
+    (r"TL|TRY|Türk Lirası|Türk lirası|₺", "TRY"),
+    (r"USD|ABD Doları|Amerikan Doları|Dolar|US\$|\$", "USD"),
+    (r"EUR|Avro|Euro|€", "EUR"),
+    (r"GBP|İngiliz Sterlini|Sterlin|£", "GBP"),
+]
+_SCALE = {"milyar": 1e9, "billion": 1e9, "milyon": 1e6, "million": 1e6, "bin": 1e3, "thousand": 1e3}
+_NUM = r"(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+_SC = r"(?:\s*(milyar|milyon|bin|billion|million|thousand))?"
 
-    codes = esc(row.get("stockCodes"))
-    company = esc(row.get("memberTitle") or row.get("kapTitle"))
-    subject = esc(row.get("subject"))
-    summary = esc(row.get("summary"))
-    when = esc(row.get("publishDate"))
-    link = f"https://www.kap.org.tr/tr/Bildirim/{row['disclosureIndex']}"
 
-    lines = [f"📢 <b>{codes}</b> — {company}" if codes else f"📢 <b>{company}</b>"]
-    if subject:
-        lines.append(f"<b>Konu:</b> {subject}")
-    if summary:
-        lines.append(summary[:600])
-    if when:
-        lines.append(f"🕒 {when}")
-    lines.append(f'<a href="{link}">Bildirimi KAP\'ta aç</a>')
+def _num(s: str) -> float:
+    if "." in s and "," in s:
+        dec = "." if s.rfind(".") > s.rfind(",") else ","
+        s = s.replace("," if dec == "." else ".", "").replace(dec, ".")
+    else:
+        sep = "." if "." in s else ("," if "," in s else "")
+        if sep:
+            parts = s.split(sep)
+            s = s.replace(sep, "") if all(len(p) == 3 for p in parts[1:]) else s.replace(sep, ".")
+    return float(s)
+
+
+def amounts_try(text: str) -> list[tuple[float, str]]:
+    """Metindeki para tutarlarını TL'ye çevirir: [(TL, 'orijinal ifade')]."""
+    found = []
+    for pat, cur in _CUR:
+        for m in re.finditer(rf"{_NUM}{_SC}\s*(?:{pat})(?![A-Za-zÇĞİÖŞÜçğıöşü])", text):
+            found.append((m.group(1), m.group(2), cur, m.group(0)))
+        for m in re.finditer(rf"(?:{pat})\s*{_NUM}{_SC}", text):
+            found.append((m.group(1), m.group(2), cur, m.group(0)))
+    if not found:
+        return []
+    rates = fx_rates() if any(c != "TRY" for _, _, c, _ in found) else {"TRY": 1.0}
+    out = []
+    for num, scale, cur, raw in found:
+        try:
+            value = _num(num) * _SCALE.get((scale or "").lower(), 1)
+        except ValueError:
+            continue
+        if cur in rates and value >= 1000:
+            out.append((value * rates[cur], raw.strip()))
+    return out
+
+
+def fmt_tl(v: float | None) -> str:
+    if v is None:
+        return "?"
+    a = abs(v)
+    if a >= 1e9:
+        s = f"{v / 1e9:,.1f} milyar"
+    elif a >= 1e6:
+        s = f"{v / 1e6:,.1f} milyon"
+    else:
+        s = f"{v:,.0f}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".") + " TL"
+
+
+# ----------------------------------------------------------------------------- sınıflandırma
+NEVER_SUBJECT = [
+    "devre kesici", "piyasa yapıcı", "likidite sağlayıcı", "varant", "genel kurul", "kupon",
+    "itfa", "olağan dışı fiyat", "genel bilgi formu", "kurumsal yönetim", "sürdürülebilirlik",
+    "faaliyet raporu", "sorumluluk beyanı", "esas sözleşme", "fon kurucusu", "yatırım fonu",
+    "haftalık rapor", "değerleme raporu", "bağımsız denetim", "fonun kullanım",
+]
+NEVER_SUMMARY = ["fiyat hareket", "bilgimiz bulunma", "bilgimiz yok", "fon kullanım",
+                 "piyasa yapıcı", "devre kesici", "kupon"]
+CAPITAL = ["bedelli", "bedelsiz", "tahsisli"]
+NEW_BIZ_SUBJECT = ["yeni iş ilişkisi", "ihale süreci", "ihale sonucu"]
+NEW_BIZ_WORDS = [
+    "iş ilişkisi", "sözleşme imza", "sözleşmesi imza", "sözleşmesinin imza", "sözleşmeleri imza",
+    "sipariş", "ihaleyi kazan", "ihalesini kazan", "ihale kazan", "ihalesi sonuç", "ihale sonuc",
+    "anlaşma imza", "anlaşması imza", "yeni iş", "iş alımı", "iş aldı", "satış sözleşme",
+    "tedarik sözleşme", "yeni sözleşme", "kazanılan ihale", "ihale kazanıl", "ihalesi kazanıl",
+]
+NEW_BIZ_NOT = ["kredi sözleşme", "hisse devir", "pay devir", "kira sözleşme", "toplu iş sözleşme",
+               "kredi kullan", "esas sözleşme", "küresel ilkeler"]
+MA_SUBJECT = ["birleşme", "bölünme", "devralma", "finansal duran varlık edinimi",
+              "finansal duran varlık satışı", "maddi duran varlık satışı"]
+MA_WORDS = ["birleşme", "devral", "satın alın", "satın alma", "satın alı", "iktisap", "şirket satış",
+            "iştirak satış", "pay satış sözleşme", "varlık satış"]
+CONTROL_WORDS = ["pay alım teklif", "yönetim kontrol", "kontrolün devr", "hakim ortak", "hâkim ortak",
+                 "kontrol değişik"]
+CRISIS_WORDS = ["konkordato", "iflas", "temerrüt", "para cezası", "idari para", "üretime ara",
+                "üretim faaliyetlerine ara", "faaliyetlerine ara", "üretimin durdur", "üretimi durdur",
+                "faaliyetlerin durdur", "yangın", "tedbir kararı", "haciz"]
+MEASURE_WORDS = ["brüt takas", "tek fiyat", "kredili işlem", "açığa satış", "tedbir", "işleme kapat",
+                 "işlem sırası", "sırasının kapatıl", "işlem yasağı", "gözaltı pazar"]
+DIGEST_INSIDER = ["pay alım satım bildirimi"]
+DIGEST_INVEST_WORDS = ["teşvik", "yatırım kararı", "yatırımına ilişkin", "kapasite artır", "yeni yatırım"]
+DEBT_WORDS = ["ihraç tavan", "ihraç belgesi", "borçlanma aracı ihra", "tahvil ihra", "bono ihra",
+              "sukuk", "kira sertifikası ihra", "eurobond"]
+
+
+def classify(row: dict) -> tuple[str, str]:
+    """('instant'|'newbiz'|'fin'|'digest'|'skip', etiket)"""
+    subject = low(row.get("subject"))
+    summary = low(row.get("summary"))
+    both = f"{subject} | {summary}"
+    cls = (row.get("disclosureClass") or "").upper()
+
+    if cls == "FR" and "finansal rapor" in subject:
+        return "fin", "📊 Bilanço"
+    if has(subject, NEVER_SUBJECT) or has(summary, NEVER_SUMMARY):
+        # Borsa tedbirleri "devre kesici" kelimesi içermez; burada elenmeleri doğru.
+        return "skip", ""
+
+    if "sermaye artırım" in both and has(both, CAPITAL):
+        return "instant", "💰 Sermaye artırımı"
+    if "kar payı" in subject or "kâr payı" in subject:
+        return "instant", "💵 Temettü"
+    if "geri alın" in subject or "geri alım" in both:
+        if has(summary, ["program", "karar", "başlat", "sonlandır"]) and "işlemleri" not in summary:
+            return "instant", "🔁 Geri alım programı"
+        return "skip", ""
+    if has(both, CRISIS_WORDS) or "faaliyetlerin kısmen" in subject:
+        return "instant", "🚨 Önemli olay"
+    if "işlem sırası" in subject or "işlem yasağı" in subject or (
+            "borsa istanbul" in low(row.get("kapTitle")) and has(both, MEASURE_WORDS)):
+        return "instant", "⛔ Borsa tedbiri"
+    if "pay alım teklif" in both:
+        if "günlük" in summary:
+            return "skip", ""
+        return "instant", "🤝 Pay alım teklifi"
+    if has(both, CONTROL_WORDS):
+        return "instant", "🤝 Yönetim kontrolü"
+    if has(subject, MA_SUBJECT) or (("özel durum" in subject or "söylenti" in subject)
+                                    and has(summary, MA_WORDS)):
+        return "instant", "🏢 Birleşme / satın alma / satış"
+    if has(subject, NEW_BIZ_SUBJECT) or (("özel durum" in subject or "söylenti" in subject)
+                                         and has(summary, NEW_BIZ_WORDS)):
+        if has(summary, NEW_BIZ_NOT):
+            return "skip", ""
+        return "newbiz", "📝 Yeni iş / sözleşme"
+
+    if has(subject, DIGEST_INSIDER):
+        return "digest", "insider"
+    if "kredi derecelendirme" in subject:
+        return "digest", "rating"
+    if has(both, DEBT_WORDS) or ("pay dışında sermaye piyasası" in subject and "ihraç" in summary):
+        return "digest", "debt"
+    if "teşvik" in subject or (("özel durum" in subject) and has(summary, DIGEST_INVEST_WORDS)):
+        return "digest", "invest"
+    return "skip", ""
+
+
+# ----------------------------------------------------------------------------- mesajlar
+def block(row: dict, label: str, extra: str = "") -> str:
+    lines = [f"🏷 <b>{label}</b>"]
+    if row.get("modifyStatus") or "düzeltme" in low(row.get("summary")):
+        lines[0] += " · 📝 düzeltme/ek"
+    if row.get("subject"):
+        lines.append(f"<b>Konu:</b> {esc(row['subject'])}")
+    if row.get("summary"):
+        lines.append(esc(row["summary"])[:500])
+    if extra:
+        lines.append(extra)
+    when = (row.get("publishDate") or "")[-8:-3]
+    lines.append(f'🕒 {esc(when)} · <a href="{link(row["disclosureIndex"])}">KAP\'ta aç</a>')
     return "\n".join(lines)
 
 
-def send_telegram(token: str, chat_id: str, thread_id: str, text: str) -> bool:
-    payload = {
-        "chat_id": chat_id,
-        "text": text,
-        "parse_mode": "HTML",
-        "disable_web_page_preview": True,
-    }
-    if thread_id:
-        payload["message_thread_id"] = int(thread_id)
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    for _ in range(3):
-        r = requests.post(url, json=payload, timeout=30)
-        if r.status_code == 200:
-            return True
-        if r.status_code == 429:  # çok hızlı gönderim: Telegram'ın istediği kadar bekle
-            wait = r.json().get("parameters", {}).get("retry_after", 10)
-            time.sleep(wait + 1)
+def header(code: str, row: dict) -> str:
+    return f"🔴 <b>{esc(code)}</b> — {esc(row.get('kapTitle'))}"
+
+
+def pct(cur, prev) -> str:
+    if cur is None or prev is None or prev == 0:
+        return ""
+    if prev < 0 <= cur:
+        return " (zarardan kâra)"
+    if prev > 0 > cur:
+        return " (kârdan zarara)"
+    if prev < 0 and cur < 0:
+        return " (zarar devam)"
+    return f" (%{(cur / prev - 1) * 100:+.0f})".replace(".", ",")
+
+
+def fin_message(item: dict, data: dict | None) -> str:
+    y, m = item["year"], item["month"]
+    names = {3: "3 Aylık", 6: "6 Aylık", 9: "9 Aylık", 12: "Yıllık"}
+    lines = [f"📊 <b>{esc(item['code'])}</b> — {esc(item['title'])}",
+             f"<b>{names.get(m, '')} {y} bilançosu açıklandı</b>"]
+    if data:
+        cur, prev = data.get((y, m)) or {}, data.get((y - 1, m)) or {}
+        lines.append(f"Satışlar: {fmt_tl(cur.get('sales'))} · geçen yıl {fmt_tl(prev.get('sales'))}"
+                     f"{pct(cur.get('sales'), prev.get('sales'))}")
+        lines.append(f"Net kâr: {fmt_tl(cur.get('profit'))} · geçen yıl {fmt_tl(prev.get('profit'))}"
+                     f"{pct(cur.get('profit'), prev.get('profit'))}")
+    else:
+        lines.append("<i>Rakamlar henüz veri sağlayıcıda yok.</i>")
+    lines.append(f'<a href="{link(item["index"])}">KAP\'ta aç</a>')
+    return "\n".join(lines)
+
+
+DIGEST_TITLES = {"insider": "👤 Ortak / yönetici alım satımları", "invest": "🏭 Yatırım ve teşvik",
+                 "rating": "⭐ Kredi notu", "debt": "🏦 Borçlanma ihraçları"}
+
+
+def digest_messages(items: list[dict]) -> list[str]:
+    head = f"🟡 <b>KAP gün sonu özeti</b> · {now().strftime('%d.%m.%Y')}"
+    parts = [head]
+    for key, title in DIGEST_TITLES.items():
+        group = [i for i in items if i["kind"] == key]
+        if not group:
             continue
-        print(f"Telegram hatası: HTTP {r.status_code} {r.text[:300]}")
-        return False
-    return False
+        parts.append(f"\n<b>{title}</b>")
+        for i in group:
+            parts.append(f'• <a href="{link(i["index"])}">{esc(i["code"])}</a> — {esc(i["text"])[:110]}')
+    msgs, cur = [], ""
+    for p in parts:
+        if len(cur) + len(p) > 3800:
+            msgs.append(cur)
+            cur = ""
+        cur += ("\n" if cur else "") + p
+    if cur:
+        msgs.append(cur)
+    return msgs
 
 
-# --- Filtre: yalnızca bedelli/bedelsiz sermaye artırımı ve yeni iş haberleri ---
-# Bu ifadeleri içeren konular her zaman elenir.
-NOISE_SUBJECTS = [
-    "genel bilgi formu", "esas sözleşme", "varant", "borçlanma aracı", "kira sertifika",
-    "fon kurucusu", "yatırım fonu", "sorumluluk beyanı", "genel kurul", "kurumsal yönetim",
-    "sürdürülebilirlik", "faaliyet raporu", "yatırım kuruluşu",
-    "payların geri alınması", "geri alım", "kredi derecelendirme",
-]
-# Özetinde bunlar geçenler de elenir.
-NOISE_SUMMARY = [
-    "fon kullanım", "hisse devir", "pay devir", "devir sözleşmesi", "kredi sözleşmesi",
-    "kira sözleşmesi", "kredi kullan", "toplu iş sözleşmesi", "esas sözleşme",
-    "pay alım teklif",
-]
-# Yeni iş: bu konular doğrudan gelir.
-NEW_BUSINESS_SUBJECTS = ["yeni iş ilişkisi", "ihale süreci", "ihale sonucu"]
-# Yeni iş: "Özel Durum Açıklaması" gibi genel bildirimlerde özette bunlardan biri aranır.
-NEW_BUSINESS_WORDS = [
-    "iş ilişkisi", "sözleşme imza", "sözleşmesi imza", "sözleşmesinin imza",
-    "sipariş", "ihaleyi kazan", "ihalesini kazan", "ihale kazan", "ihalesi sonuç",
-    "anlaşma imza", "anlaşması imza", "yeni iş", "iş alımı", "iş aldı",
-]
-CAPITAL_WORDS = ["bedelli", "bedelsiz"]
+# ----------------------------------------------------------------------------- yeni iş eşiği
+def new_business_check(row: dict, code: str, cache: dict) -> tuple[bool, str]:
+    try:
+        text = disclosure_text(row["disclosureIndex"])
+        amounts = amounts_try(text)
+    except Exception as exc:
+        print(f"{code}: bildirim metni/kurlar okunamadı: {exc}")
+        return False, ""
+    if not amounts:
+        print(f"{code}: yeni iş tutarı bulunamadı, gönderilmedi ({row['disclosureIndex']})")
+        return False, ""
+    value, raw = max(amounts)
+    try:
+        revenue = annual_revenue(code, now().year, cache)
+    except Exception as exc:
+        print(f"{code}: ciro okunamadı: {exc}")
+        revenue = None
+    if not revenue:
+        print(f"{code}: ciro bulunamadı, gönderilmedi")
+        return False, ""
+    ratio = value / revenue
+    print(f"{code}: yeni iş {fmt_tl(value)} / ciro {fmt_tl(revenue)} = %{ratio * 100:.1f}")
+    if ratio < NEW_BIZ_MIN_RATIO:
+        return False, ""
+    return True, f"💡 Tutar: {esc(raw)} ≈ {fmt_tl(value)} · yıllık ciroya oranı <b>%{ratio * 100:.0f}</b>"
 
 
-def _low(text) -> str:
-    return str(text or "").replace("I", "ı").replace("İ", "i").lower()
-
-
-def is_important(row: dict) -> bool:
-    if os.environ.get("KAP_ALL", "").strip() == "1":   # filtreyi kapatmak için
-        return True
-    subject = _low(row.get("subject"))
-    summary = _low(row.get("summary"))
-    if any(n in subject for n in NOISE_SUBJECTS):
-        return False
-    if any(n in summary for n in NOISE_SUMMARY):
-        return False
-    # 1) Bedelli / bedelsiz sermaye artırımı
-    if any(w in summary or w in subject for w in CAPITAL_WORDS):
-        if "sermaye" in subject or "sermaye" in summary or "özel durum" in subject:
-            return True
-    # 2) Yeni iş
-    if any(k in subject for k in NEW_BUSINESS_SUBJECTS):
-        return True
-    if "özel durum" in subject:
-        return any(w in summary for w in NEW_BUSINESS_WORDS)
-    return False
-
-
+# ----------------------------------------------------------------------------- ana akış
 def main() -> None:
-    token = env("TELEGRAM_TOKEN", required=True)
-    chat_id = env("CHAT_ID", required=True)
+    env("TELEGRAM_TOKEN", required=True)
     thread_id = env("THREAD_ID")
-    watchlist = {c.strip().upper() for c in env("WATCHLIST").split(",") if c.strip()}
+    state = load_state(STATE)
+    show_all = env("KAP_ALL") == "1"
+    today = now().strftime("%Y-%m-%d")
+
+    # BIST 100 listesi günde bir kez yenilenir
+    if state.get("bist100_date") != today:
+        try:
+            state["bist100"] = fetch_bist100()
+            state["bist100_date"] = today
+            print(f"BIST 100 listesi güncellendi ({len(state['bist100'])} şirket).")
+        except Exception as exc:
+            print(f"BIST 100 listesi alınamadı, kayıtlı/yedek liste kullanılıyor: {exc}")
+        # Günde bir kez veri kaynaklarını dene (sorun olursa kayıtlarda görünsün)
+        try:
+            t = isy_table("THYAO", [(now().year - 1, 12)])
+            print(f"İş Yatırım erişimi: {'tamam' if t else 'veri yok'}")
+        except Exception as exc:
+            print(f"İş Yatırım erişimi YOK: {exc}")
+        try:
+            print(f"TCMB kurları: USD={fx_rates().get('USD')}")
+        except Exception as exc:
+            print(f"TCMB erişimi YOK: {exc}")
+    universe = set(state.get("bist100") or BIST100_FALLBACK)
+    universe |= {c.strip().upper() for c in env("WATCHLIST").split(",") if c.strip()}
 
     rows = fetch_disclosures()
     rows.sort(key=lambda r: int(r["disclosureIndex"]))
     print(f"KAP'tan {len(rows)} bildirim alındı.")
-
-    state = load_state()
     last = int(state.get("last_index", 0))
-
     if last == 0:
-        # İlk çalıştırma: eski bildirimlerle grubu doldurmamak için sadece başlangıç noktasını kaydet.
         if rows:
             state["last_index"] = int(rows[-1]["disclosureIndex"])
-            save_state(state)
-        print("İlk çalıştırma: başlangıç noktası kaydedildi, bundan sonraki bildirimler gönderilecek.")
+        save_state(STATE, state)
+        print("İlk çalıştırma: başlangıç noktası kaydedildi.")
         return
 
-    new_rows = [r for r in rows if int(r["disclosureIndex"]) > last]
+    cache = state.setdefault("revenue", {})
+    fin_queue = state.setdefault("fin_queue", [])
+    digest = state.setdefault("digest", [])
+    instant: dict[str, list[tuple[dict, str, str]]] = {}
+    new_rows = [r for r in rows if int(r["disclosureIndex"]) > last][:400]
 
-    def wanted(row: dict) -> bool:
-        codes = {c.strip().upper() for c in str(row.get("stockCodes") or "").split(",") if c.strip()}
-        if not codes:          # borsada işlem görmeyen kurumların bildirimlerini atla
-            return False
-        if watchlist and not (codes & watchlist):
-            return False
-        return is_important(row)
-
-    sent = 0
     for row in new_rows:
+        codes = codes_of(row)
+        mine = [c for c in codes if show_all or c in universe]
+        if not mine:
+            continue
+        code = mine[0]
+        kind, label = classify(row) if not show_all else ("instant", "📢 Bildirim")
+        if kind == "skip":
+            continue
+        if kind == "fin":
+            period = int(row.get("period") or 0)
+            key = f"{code}:{row.get('year')}:{period}"
+            if row.get("year") and 1 <= period <= 4 and key not in state.setdefault("fin_seen", []):
+                state["fin_seen"] = (state["fin_seen"] + [key])[-500:]
+                fin_queue.append({"code": code, "title": row.get("kapTitle") or "", "year": int(row["year"]),
+                                  "month": period * 3, "index": row["disclosureIndex"],
+                                  "since": now().isoformat()})
+            continue
+        if kind == "digest":
+            digest.append({"kind": label, "code": code, "index": row["disclosureIndex"],
+                           "text": row.get("summary") or row.get("subject") or ""})
+            continue
+        extra = ""
+        if kind == "newbiz":
+            ok, extra = new_business_check(row, code, cache)
+            if not ok:
+                continue
+        instant.setdefault(code, []).append((row, label, extra))
+
+    # Anlık mesajlar: aynı şirketin bildirimleri tek mesajda
+    sent = 0
+    for code, items in instant.items():
         if sent >= MAX_PER_RUN:
             break
-        index = int(row["disclosureIndex"])
-        if wanted(row):
-            text = format_message(row)
-            if not send_telegram(token, chat_id, thread_id, text):
-                break  # gönderilemeyeni bir sonraki çalıştırmada tekrar dene
-            # Ek gruplar: EXTRA_DESTINATIONS="chat_id:konu_no,chat_id:konu_no"
-            for part in env("EXTRA_DESTINATIONS").split(","):
-                if part.strip():
-                    extra_chat, _, extra_thread = part.strip().rpartition(":")
-                    send_telegram(token, extra_chat, extra_thread, text)
-                    time.sleep(SEND_DELAY)
+        text = header(code, items[0][0]) + "\n\n" + "\n\n".join(block(r, l, e) for r, l, e in items)
+        if send_telegram(text[:4000], thread_id):
             sent += 1
-            time.sleep(SEND_DELAY)
-        state["last_index"] = index
-        save_state(state)
 
-    print(f"{len(new_rows)} yeni bildirim, {sent} tanesi Telegram'a gönderildi.")
+    # Bilançolar: rakamlar veri sağlayıcıya düşünce gönderilir
+    remaining = []
+    for item in fin_queue:
+        data = None
+        try:
+            table = isy_table(item["code"], [(item["year"], item["month"]), (item["year"] - 1, item["month"])])
+            cur = table.get((item["year"], item["month"])) or {}
+            if cur.get("sales") is not None or cur.get("profit") is not None:
+                data = table
+        except Exception as exc:
+            print(f"{item['code']}: bilanço rakamları okunamadı: {exc}")
+        waited = (now() - datetime.fromisoformat(item["since"])).total_seconds() / 3600
+        if data or waited >= FIN_WAIT_HOURS:
+            if send_telegram(fin_message(item, data), thread_id):
+                sent += 1
+                continue
+        remaining.append(item)
+    state["fin_queue"] = remaining[-200:]
+
+    # Gün sonu özeti
+    hh, mm = (env("KAP_DIGEST_TIME") or "18:30").split(":")
+    due = now().replace(hour=int(hh), minute=int(mm), second=0, microsecond=0)
+    if now() >= due and state.get("digest_date") != today:
+        if digest:
+            ok = True
+            for msg in digest_messages(digest):
+                ok = send_telegram(msg, thread_id) and ok
+            if ok:
+                print(f"Gün sonu özeti gönderildi ({len(digest)} bildirim).")
+                digest.clear()
+        state["digest_date"] = today
+    state["digest"] = digest[-DIGEST_KEEP:]
+
+    if new_rows:
+        state["last_index"] = int(new_rows[-1]["disclosureIndex"])
+    save_state(STATE, state)
+    print(f"{len(new_rows)} yeni bildirim; {sent} mesaj gönderildi; "
+          f"bekleyen bilanço {len(state['fin_queue'])}, özet listesinde {len(state['digest'])}.")
 
 
 if __name__ == "__main__":
