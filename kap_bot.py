@@ -307,8 +307,20 @@ CRISIS_WORDS = ["konkordato", "iflas", "temerrüt", "para cezası", "idari para"
                 "faaliyetlerin durdur", "yangın", "tedbir kararı", "haciz"]
 MEASURE_WORDS = ["brüt takas", "tek fiyat", "kredili işlem", "açığa satış", "tedbir", "işleme kapat",
                  "işlem sırası", "sırasının kapatıl", "işlem yasağı", "gözaltı pazar"]
+CANCEL_WORDS = ["sözleşmenin fesh", "sözleşmesinin fesh", "sözleşmesi fesh", "sözleşme fesh", "fesih",
+                "sözleşmenin iptal", "sözleşmesinin iptal", "sözleşmesi iptal", "sözleşme iptal",
+                "sona erdiril", "ihalenin iptal", "siparişin iptal"]
+MGMT_WORDS = ["genel müdür", "ceo", "icra kurulu başkan", "yönetim kurulu başkan"]
+MGMT_EVENT = ["atan", "atama", "istifa", "görevden", "değişik", "ayrıl", "seçil", "yerine"]
+TTK376_WORDS = ["376", "borca batık", "sermaye kaybı", "karşılıksız kal"]
+AUDIT_WORDS = ["olumsuz görüş", "şartlı görüş", "görüş bildirmekten kaçın", "sınırlı olumlu"]
+SPK_WORDS = ["spk", "sermaye piyasası kurulu"]
 DIGEST_INSIDER = ["pay alım satım bildirimi"]
 DIGEST_INVEST_WORDS = ["teşvik", "yatırım kararı", "yatırımına ilişkin", "kapasite artır", "yeni yatırım"]
+LICENSE_WORDS = ["lisans", "ruhsat", "izin belgesi", "yetki belgesi"]
+CREDIT_WORDS = ["kredi sözleşme", "kredi kullan", "kredi anlaşma", "sendikasyon", "finansman sözleşme"]
+LAWSUIT_WORDS = ["dava", "tahkim", "mahkeme", "icra takib"]
+INDEX_WORDS = ["endeks", "endeksi"]
 DEBT_WORDS = ["ihraç tavan", "ihraç belgesi", "borçlanma aracı ihra", "tahvil ihra", "bono ihra",
               "sukuk", "kira sertifikası ihra", "eurobond"]
 
@@ -326,6 +338,16 @@ def classify(row: dict) -> tuple[str, str]:
         # Borsa tedbirleri "devre kesici" kelimesi içermez; burada elenmeleri doğru.
         return "skip", ""
 
+    if has(both, TTK376_WORDS) and ("ttk" in both or "türk ticaret" in both or "batık" in both
+                                    or "sermaye kaybı" in both):
+        return "instant", "🚨 TTK 376 / sermaye kaybı"
+    if has(both, AUDIT_WORDS):
+        return "instant", "🚨 Olumsuz denetçi görüşü"
+    if has(both, SPK_WORDS) and has(both, ["ceza", "işlem yasağı", "tedbir"]):
+        return "instant", "⚖️ SPK cezası / tedbir"
+    if "geleceğe dönük" in subject or (("özel durum" in subject) and has(summary, [
+            "beklenti", "hedef revizyon", "tahmin revizyon", "geleceğe dönük", "rehberlik"])):
+        return "instant", "🎯 Beklenti revizyonu"
     if "sermaye artırım" in both and has(both, CAPITAL):
         return "instant", "💰 Sermaye artırımı"
     if "kar payı" in subject or "kâr payı" in subject:
@@ -345,14 +367,18 @@ def classify(row: dict) -> tuple[str, str]:
         return "instant", "🤝 Pay alım teklifi"
     if has(both, CONTROL_WORDS):
         return "instant", "🤝 Yönetim kontrolü"
+    if (("özel durum" in subject or "yönetim" in subject) and has(summary, MGMT_WORDS)
+            and has(summary, MGMT_EVENT) and "bağımsız" not in summary and "komite" not in summary):
+        return "instant", "👔 Yönetim değişikliği"
+    if ("özel durum" in subject or "yeni iş" in subject or "söylenti" in subject) and has(summary, CANCEL_WORDS):
+        return "instant", "❌ Sözleşme / iş iptali"
     if has(subject, MA_SUBJECT) or (("özel durum" in subject or "söylenti" in subject)
                                     and has(summary, MA_WORDS)):
         return "instant", "🏢 Birleşme / satın alma / satış"
     if has(subject, NEW_BIZ_SUBJECT) or (("özel durum" in subject or "söylenti" in subject)
                                          and has(summary, NEW_BIZ_WORDS)):
-        if has(summary, NEW_BIZ_NOT):
-            return "skip", ""
-        return "newbiz", "📝 Yeni iş / sözleşme"
+        if not has(summary, NEW_BIZ_NOT):
+            return "newbiz", "📝 Yeni iş / sözleşme"
 
     if has(subject, DIGEST_INSIDER):
         return "digest", "insider"
@@ -362,6 +388,14 @@ def classify(row: dict) -> tuple[str, str]:
         return "digest", "debt"
     if "teşvik" in subject or (("özel durum" in subject) and has(summary, DIGEST_INVEST_WORDS)):
         return "digest", "invest"
+    if "yetki ve izin" in subject or (("özel durum" in subject) and has(summary, LICENSE_WORDS)):
+        return "digest", "license"
+    if ("özel durum" in subject or "söylenti" in subject) and has(summary, CREDIT_WORDS):
+        return "digest", "credit"
+    if ("özel durum" in subject or "söylenti" in subject) and has(summary, LAWSUIT_WORDS):
+        return "digest", "lawsuit"
+    if "endeks" in subject or (("özel durum" in subject) and has(summary, INDEX_WORDS)):
+        return "digest", "index"
     return "skip", ""
 
 
@@ -415,7 +449,9 @@ def fin_message(item: dict, data: dict | None) -> str:
 
 
 DIGEST_TITLES = {"insider": "👤 Ortak / yönetici alım satımları", "invest": "🏭 Yatırım ve teşvik",
-                 "rating": "⭐ Kredi notu", "debt": "🏦 Borçlanma ihraçları"}
+                 "license": "📜 Lisans / izin", "credit": "🏦 Kredi", "lawsuit": "⚖️ Dava",
+                 "rating": "⭐ Kredi notu", "index": "📈 Endeks değişiklikleri",
+                 "debt": "💵 Borçlanma ihraçları"}
 
 
 def digest_messages(items: list[dict]) -> list[str]:
