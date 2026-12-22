@@ -41,7 +41,6 @@ jobs:
         continue-on-error: true
         env:
           CRYPTO_THREAD_ID: ${{ secrets.CRYPTO_THREAD_ID }}
-          EXTRA_DESTINATIONS: ${{ vars.CRYPTO_EXTRA }}
           CRYPTO_FEEDS: ${{ vars.CRYPTO_FEEDS }}
         run: python crypto_bot.py
 
@@ -58,7 +57,6 @@ jobs:
         continue-on-error: true
         env:
           DELIST_THREAD_ID: ${{ secrets.DELIST_THREAD_ID }}
-          EXTRA_DESTINATIONS: ${{ vars.DELIST_EXTRA }}
         run: python delist_bot.py
 
       - name: Durumu kaydet
