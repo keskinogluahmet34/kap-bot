@@ -302,7 +302,7 @@ def send_daily_digest(events: list[dict], now: datetime, state: dict, thread_id:
     if local.hour < hour or state.get("digest_date") == str(today):
         return
     todays = [e for e in events if e["time"].astimezone(ISTANBUL).date() == today]
-    if not todays and today.weekday() >= 5:      # hafta sonu boşsa mesaj atma
+    if not todays:                               # önemli veri yoksa mesaj atma
         state["digest_date"] = str(today)
         return
     if send_telegram(digest_message(todays, today), thread_id):
