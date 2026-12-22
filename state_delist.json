@@ -215,6 +215,10 @@
     "MEXC:ST:ARCSOL,MAPO",
     "MEXC:ST:PNUT",
     "MEXC:ST:AIINU_USD1,ANSEM_USD1,BASECAT_USD1,BCH_USD1,CATE_USD1,DELTA_USD1,ETHFI_USD1,INDEX_USD1,ORBIO_USD1,PONS_USD1,SI_USD1,STONK_USD1,TRUMP_USD1,WLFI_USD1",
-    "MEXC:ST:MWXT"
+    "MEXC:ST:MWXT",
+    "Bybit:https://announcements.bybit.com/en-US/article/delisting-of-bobausdt-perpetual-contract--art0ef3c035117a/",
+    "Bybit:https://announcements.bybit.com/en-US/article/delisting-of-heiusdt-perpetual-contract--arte0e94adf41fe/",
+    "Bybit:https://announcements.bybit.com/en-US/article/delisting-of-movrusdt-perpetual-contract--artb671785622e6/",
+    "Bybit:https://announcements.bybit.com/en-US/article/delisting-of-nesausdt-perpetual-contract--artc584263b34e4/"
   ]
 }
