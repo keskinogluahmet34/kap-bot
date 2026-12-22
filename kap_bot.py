@@ -176,7 +176,9 @@ def fx_rates() -> dict:
 def isy_table(code: str, periods: list[tuple[int, int]]) -> dict:
     """İş Yatırım mali tablosu: {(yıl, ay): {"sales": x, "profit": y}}."""
     params = {"companyCode": code, "exchange": "TRY"}
-    for i, (y, m) in enumerate(periods[:4], start=1):
+    periods = list(periods[:4])
+    padded = periods + [periods[-1]] * (4 - len(periods))   # servis her zaman 4 dönem istiyor
+    for i, (y, m) in enumerate(padded, start=1):
         params[f"year{i}"], params[f"period{i}"] = y, m
     for group in ("XI_29", "UFRS"):
         params["financialGroup"] = group
