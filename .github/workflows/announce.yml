@@ -1,0 +1,31 @@
+name: Tanıtım mesajı (tek sefer)
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/announce.yml"]
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: HACİM STRATEJİ'ye tanıtım mesajı
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, urllib.request
+          text = ("Merhaba, ben Ahmet⚖️\n"
+                  "Hacim Strateji ailesinin yeni üyesiyim.\n"
+                  "Piyasayla ilgili önemli haberlere anında ulaşabilmeniz için burada olacağım.\n"
+                  "Hep birlikte, hep ileriye! 💫")
+          url = "https://api.telegram.org/bot" + os.environ["TELEGRAM_TOKEN"] + "/sendMessage"
+          for thread in (16, 91):   # Kap Haberleri, FX
+              body = json.dumps({"chat_id": "-1004455482823", "message_thread_id": thread,
+                                 "text": text}).encode()
+              req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+              try:
+                  print(thread, urllib.request.urlopen(req, timeout=30).status)
+              except Exception as exc:
+                  print(thread, "HATA", exc)
+          EOF
