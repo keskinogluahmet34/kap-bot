@@ -1,5 +1,5 @@
 {
-  "last_index": 1715907,
+  "last_index": 1715915,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -135,6 +135,12 @@
       "code": "ALBRK",
       "index": 1715778,
       "text": "Yurt İçi Kira Sertifikası İhracına İlişkin SPK Tertip İhraç Onayı Hk."
+    },
+    {
+      "kind": "insider",
+      "code": "EKGYO",
+      "index": 1715915,
+      "text": "Pay Alım Satım Bildirimi"
     }
   ],
   "digest_date": "2026-12-22"
