@@ -1,5 +1,5 @@
 {
-  "last_index": 1715583,
+  "last_index": 1715588,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -117,6 +117,12 @@
       "code": "TKFEN",
       "index": 1715514,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "debt",
+      "code": "VAKBN",
+      "index": 1715587,
+      "text": "GMTN Programı Çerçevesinde Türkiye Dışında Sürdürülebilir Borçlanma Aracı İhracı SPK Onayı"
     }
   ],
   "digest_date": "2026-12-22"
