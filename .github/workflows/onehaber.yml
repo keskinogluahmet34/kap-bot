@@ -1,0 +1,34 @@
+name: tek haber (gecici)
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/onehaber.yml"]
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kripto konusuna tek haber
+        env:
+          T: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT: ${{ secrets.CHAT_ID }}
+          THREAD: ${{ secrets.CRYPTO_THREAD_ID }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, urllib.request
+          url = "https://www.bloomberght.com/anthropicin-kuantum-arastirmasi-bitcoine-ralli-yaptirdi-3798562"
+          text = ("\U0001FA99 <b>Anthropic'in kuantum araştırması Bitcoin'e ralli yaptırdı</b>\n"
+                  "BloombergHT · 23.12 08:38\n"
+                  "<a href=\"" + url + "\">Habere git</a>")
+          body = json.dumps({"chat_id": os.environ["CHAT"],
+                             "message_thread_id": int(os.environ["THREAD"]),
+                             "text": text, "parse_mode": "HTML",
+                             "disable_web_page_preview": True}).encode()
+          req = urllib.request.Request("https://api.telegram.org/bot" + os.environ["T"] + "/sendMessage",
+                                       data=body, headers={"Content-Type": "application/json"})
+          try:
+              print(urllib.request.urlopen(req, timeout=30).status)
+          except Exception as e:
+              print("HATA", e)
+          EOF
