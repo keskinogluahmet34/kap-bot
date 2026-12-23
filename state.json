@@ -1,5 +1,5 @@
 {
-  "last_index": 1716196,
+  "last_index": 1716200,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -111,6 +111,12 @@
       "code": "ECZYT",
       "index": 1716183,
       "text": "EİS Eczacıbaşı İlaç, Sınai ve Finansal Yatırımlar Sanayi ve Ticaret A.Ş Pay Alımı Hakkında"
+    },
+    {
+      "kind": "rating",
+      "code": "TOASO",
+      "index": 1716199,
+      "text": "JCR-ER Kredi Derecelendirme Notu"
     }
   ],
   "digest_date": "2026-12-23"
