@@ -53,6 +53,13 @@ jobs:
           FX_REMIND_HOURS: ${{ vars.FX_REMIND_HOURS }}
         run: python fx_bot.py
 
+      - name: Yılbaşı görseli (tek sefer)
+        continue-on-error: true
+        env:
+          FX_THREAD_ID: ${{ secrets.FX_THREAD_ID }}
+          FX_EXTRA: ${{ secrets.FX_EXTRA }}
+        run: python holiday_fx.py
+
       - name: Binance delist duyuruları
         continue-on-error: true
         env:
