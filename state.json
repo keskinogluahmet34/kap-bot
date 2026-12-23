@@ -1,5 +1,5 @@
 {
-  "last_index": 1716111,
+  "last_index": 1716121,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -159,6 +159,12 @@
       "code": "ENTRA",
       "index": 1716039,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "rating",
+      "code": "TOASO",
+      "index": 1716116,
+      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
     }
   ],
   "digest_date": "2026-12-22"
