@@ -1,5 +1,5 @@
 {
-  "last_index": 1716240,
+  "last_index": 1716241,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -117,6 +117,12 @@
       "code": "TOASO",
       "index": 1716199,
       "text": "JCR-ER Kredi Derecelendirme Notu"
+    },
+    {
+      "kind": "rating",
+      "code": "TTKOM",
+      "index": 1716241,
+      "text": "Fitch Ratings Kredi Derecelendirme Açıklaması"
     }
   ],
   "digest_date": "2026-12-23"
