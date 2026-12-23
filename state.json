@@ -1,5 +1,5 @@
 {
-  "last_index": 1715701,
+  "last_index": 1715707,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -123,6 +123,12 @@
       "code": "VAKBN",
       "index": 1715587,
       "text": "GMTN Programı Çerçevesinde Türkiye Dışında Sürdürülebilir Borçlanma Aracı İhracı SPK Onayı"
+    },
+    {
+      "kind": "debt",
+      "code": "ISMEN",
+      "index": 1715702,
+      "text": "Borçlanma Aracı İhracı-Satışın Tamamlanması"
     }
   ],
   "digest_date": "2026-12-22"
