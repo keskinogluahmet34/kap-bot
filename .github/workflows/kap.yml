@@ -32,7 +32,7 @@ jobs:
         continue-on-error: true
         env:
           THREAD_ID: ${{ secrets.THREAD_ID }}
-          EXTRA_DESTINATIONS: ${{ vars.KAP_EXTRA }}
+          EXTRA_DESTINATIONS: ${{ secrets.KAP_EXTRA }}
           WATCHLIST: ${{ vars.WATCHLIST }}
           ONLY_ODA: ${{ vars.ONLY_ODA }}
         run: python kap_bot.py
@@ -48,7 +48,7 @@ jobs:
         continue-on-error: true
         env:
           FX_THREAD_ID: ${{ secrets.FX_THREAD_ID }}
-          EXTRA_DESTINATIONS: "-1004455482823:91"   # HACİM STRATEJİ > FX konusu
+          EXTRA_DESTINATIONS: ${{ secrets.FX_EXTRA }}
           FX_MIN_STARS: ${{ vars.FX_MIN_STARS }}
           FX_REMIND_HOURS: ${{ vars.FX_REMIND_HOURS }}
         run: python fx_bot.py
