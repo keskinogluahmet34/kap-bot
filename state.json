@@ -1,5 +1,5 @@
 {
-  "last_index": 1716154,
+  "last_index": 1716168,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -105,67 +105,6 @@
   "bist100_date": "2026-12-23",
   "revenue": {},
   "fin_queue": [],
-  "digest": [
-    {
-      "kind": "insider",
-      "code": "TKFEN",
-      "index": 1715491,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "insider",
-      "code": "TKFEN",
-      "index": 1715514,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "debt",
-      "code": "VAKBN",
-      "index": 1715587,
-      "text": "GMTN Programı Çerçevesinde Türkiye Dışında Sürdürülebilir Borçlanma Aracı İhracı SPK Onayı"
-    },
-    {
-      "kind": "debt",
-      "code": "ISMEN",
-      "index": 1715702,
-      "text": "Borçlanma Aracı İhracı-Satışın Tamamlanması"
-    },
-    {
-      "kind": "debt",
-      "code": "ALBRK",
-      "index": 1715778,
-      "text": "Yurt İçi Kira Sertifikası İhracına İlişkin SPK Tertip İhraç Onayı Hk."
-    },
-    {
-      "kind": "insider",
-      "code": "EKGYO",
-      "index": 1715915,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "debt",
-      "code": "AKBNK",
-      "index": 1715948,
-      "text": "Yurtdışı Piyasalara Tahvil İhracı"
-    },
-    {
-      "kind": "debt",
-      "code": "AKBNK",
-      "index": 1715950,
-      "text": "Yurtdışı Piyasalara Tahvil İhracı"
-    },
-    {
-      "kind": "insider",
-      "code": "ENTRA",
-      "index": 1716039,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "rating",
-      "code": "TOASO",
-      "index": 1716116,
-      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
-    }
-  ],
-  "digest_date": "2026-12-22"
+  "digest": [],
+  "digest_date": "2026-12-23"
 }
