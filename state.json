@@ -1,5 +1,5 @@
 {
-  "last_index": 1716181,
+  "last_index": 1716185,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -105,6 +105,13 @@
   "bist100_date": "2026-12-23",
   "revenue": {},
   "fin_queue": [],
-  "digest": [],
+  "digest": [
+    {
+      "kind": "insider",
+      "code": "ECZYT",
+      "index": 1716183,
+      "text": "EİS Eczacıbaşı İlaç, Sınai ve Finansal Yatırımlar Sanayi ve Ticaret A.Ş Pay Alımı Hakkında"
+    }
+  ],
   "digest_date": "2026-12-23"
 }
