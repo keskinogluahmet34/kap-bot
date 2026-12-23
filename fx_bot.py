@@ -1,7 +1,7 @@
 """Forex Factory'nin kırmızı (High) etkili verilerini Telegram'daki FX konusuna gönderir.
 
-Her veri için iki mesaj:
-  1. Açıklanmadan önce hatırlatma (varsayılan 2 saat önce)
+Her veri için:
+  1. Veri saatinden FX_REMIND_HOURS saat (varsayılan 1) önce hatırlatma
   2. Açıklanınca sonuç (açıklanan, beklenti, önceki)
   Ayrıca her sabah 08:00'de (FX_DIGEST_HOUR) günün önemli verileri tek liste halinde gelir.
 
@@ -288,7 +288,8 @@ def digest_message(events: list[dict], day) -> str:
             f"Beklenti: {e['forecast']}" if e["forecast"] else "",
             f"Önceki: {e['previous']}" if e["previous"] else "",
         ) if x)
-        lines.append(f"🕒 <b>{t}</b> {e['flag']} {html.escape(title)}")
+        where = f" <b>{html.escape(e['where'])}</b>" if e.get("where") else ""
+        lines.append(f"🕒 <b>{t}</b> {e['flag']}{where} {html.escape(title)}")
         if extra:
             lines.append(f"      {extra}")
     return "\n".join(lines)
@@ -319,6 +320,8 @@ def main() -> None:
     state = load_state(STATE)
     first_run = not state.get("ff_high_fetched")
     reported = dict(state.get("reported_ff", {}))
+    reminded = dict(state.get("reminded_ff", {}))
+    remind_hours = float(env("FX_REMIND_HOURS") or 1)
 
     # Forex Factory listesini saatte en fazla bir kez yenile (site istek sınırı var)
     fetched = state.get("ff_high_fetched", "")
@@ -335,6 +338,18 @@ def main() -> None:
     # Sabah listesi
     if not first_run and high:
         send_daily_digest(high, now, state, thread_id)
+
+    # Hatırlatma: veri saatinden FX_REMIND_HOURS saat önce (her veri için bir kez)
+    window = timedelta(hours=remind_hours)
+    if first_run:
+        for e in high:                         # ilk turda yaklaşan/geçmiş olayları hatırlatma
+            if now >= e["time"] - window:
+                reminded[e["id"]] = now.isoformat()
+    else:
+        for e in high:
+            if e["id"] not in reminded and e["time"] - window <= now < e["time"]:
+                if send_telegram(reminder_message(e), thread_id):
+                    reminded[e["id"]] = now.isoformat()
 
     # Açıklanan sonuçlar: rakamı TradingView takviminden al
     due = [e for e in high if e["time"] <= now and e["id"] not in reported
@@ -369,6 +384,7 @@ def main() -> None:
         "ff_high": state.get("ff_high", []),
         "ff_high_fetched": state.get("ff_high_fetched", ""),
         "reported_ff": {k: v for k, v in reported.items() if v >= cutoff},
+        "reminded_ff": {k: v for k, v in reminded.items() if v >= cutoff},
     })
     print("İlk çalıştırma: geçmiş olaylar işaretlendi." if first_run else "FX tamam.")
 
