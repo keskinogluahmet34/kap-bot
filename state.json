@@ -1,5 +1,5 @@
 {
-  "last_index": 1716810,
+  "last_index": 1716812,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -103,7 +103,13 @@
     "ZOREN"
   ],
   "bist100_date": "2026-12-24",
-  "revenue": {},
+  "revenue": {
+    "CWENE": [
+      2025,
+      20333036321.0,
+      "2026-12"
+    ]
+  },
   "fin_queue": [],
   "digest": [
     {
