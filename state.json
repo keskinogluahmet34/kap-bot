@@ -1,5 +1,5 @@
 {
-  "last_index": 1716607,
+  "last_index": 1716619,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -153,6 +153,12 @@
       "code": "TABGD",
       "index": 1716576,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "rating",
+      "code": "ALBRK",
+      "index": 1716617,
+      "text": "Fitch Ratings Kredi Derecelendirme Notları Hakkında"
     }
   ],
   "digest_date": "2026-12-23"
