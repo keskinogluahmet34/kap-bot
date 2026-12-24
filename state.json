@@ -1,5 +1,5 @@
 {
-  "last_index": 1716846,
+  "last_index": 1716858,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -177,6 +177,18 @@
       "code": "ENTRA",
       "index": 1716788,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "debt",
+      "code": "SASA",
+      "index": 1716850,
+      "text": "Yurt Dışında Borçlanma Aracı İhracına İlişkin SPK Onayı"
+    },
+    {
+      "kind": "debt",
+      "code": "SASA",
+      "index": 1716853,
+      "text": "Yurt Dışında Borçlanma Aracı İhracına İlişkin SPK Onayı"
     }
   ],
   "digest_date": "2026-12-23"
