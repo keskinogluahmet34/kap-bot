@@ -26,15 +26,15 @@
       "previous": "4.3%"
     },
     {
-      "key": "ff202612240435|JPY|BOJ Gov Ueda Speaks",
-      "time": "2026-12-24T04:35:00+00:00",
+      "key": "ff202612240344|JPY|BOJ Gov Ueda Speaks",
+      "time": "2026-12-24T03:44:00+00:00",
       "title": "BOJ Gov Ueda Speaks",
       "currency": "JPY",
       "forecast": "",
       "previous": ""
     }
   ],
-  "ff_high_fetched": "2026-12-24T04:30:56.384458+00:00",
+  "ff_high_fetched": "2026-12-24T05:30:55.481095+00:00",
   "inv_high": [
     {
       "id": "inv562806",
