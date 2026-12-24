@@ -1,5 +1,5 @@
 {
-  "last_index": 1716872,
+  "last_index": 1716880,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -111,103 +111,6 @@
     ]
   },
   "fin_queue": [],
-  "digest": [
-    {
-      "kind": "insider",
-      "code": "ECZYT",
-      "index": 1716183,
-      "text": "EİS Eczacıbaşı İlaç, Sınai ve Finansal Yatırımlar Sanayi ve Ticaret A.Ş Pay Alımı Hakkında"
-    },
-    {
-      "kind": "rating",
-      "code": "TOASO",
-      "index": 1716199,
-      "text": "JCR-ER Kredi Derecelendirme Notu"
-    },
-    {
-      "kind": "rating",
-      "code": "TTKOM",
-      "index": 1716241,
-      "text": "Fitch Ratings Kredi Derecelendirme Açıklaması"
-    },
-    {
-      "kind": "insider",
-      "code": "TKFEN",
-      "index": 1716258,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "insider",
-      "code": "TKFEN",
-      "index": 1716271,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "insider",
-      "code": "THYAO",
-      "index": 1716273,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "debt",
-      "code": "AEFES",
-      "index": 1716283,
-      "text": "Yurt İçinde Borçlanma Aracı İhracı Hk."
-    },
-    {
-      "kind": "insider",
-      "code": "TABGD",
-      "index": 1716576,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "rating",
-      "code": "ALBRK",
-      "index": 1716617,
-      "text": "Fitch Ratings Kredi Derecelendirme Notları Hakkında"
-    },
-    {
-      "kind": "rating",
-      "code": "CVKMD",
-      "index": 1716624,
-      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
-    },
-    {
-      "kind": "insider",
-      "code": "ENTRA",
-      "index": 1716788,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "debt",
-      "code": "SASA",
-      "index": 1716850,
-      "text": "Yurt Dışında Borçlanma Aracı İhracına İlişkin SPK Onayı"
-    },
-    {
-      "kind": "debt",
-      "code": "SASA",
-      "index": 1716853,
-      "text": "Yurt Dışında Borçlanma Aracı İhracına İlişkin SPK Onayı"
-    },
-    {
-      "kind": "debt",
-      "code": "YKBNK",
-      "index": 1716861,
-      "text": "Nitelikli yatırımcılara borçlanma aracı ihracı"
-    },
-    {
-      "kind": "debt",
-      "code": "ARCLK",
-      "index": 1716867,
-      "text": "Yurtiçinde borçlanma aracı İhraç Belgesinin SPK onayı "
-    },
-    {
-      "kind": "debt",
-      "code": "ARCLK",
-      "index": 1716868,
-      "text": "Yurtiçinde borçlanma aracı İhraç Belgesi "
-    }
-  ],
-  "digest_date": "2026-12-23"
+  "digest": [],
+  "digest_date": "2026-12-24"
 }
