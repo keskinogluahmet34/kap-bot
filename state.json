@@ -1,5 +1,5 @@
 {
-  "last_index": 1716866,
+  "last_index": 1716872,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -195,6 +195,18 @@
       "code": "YKBNK",
       "index": 1716861,
       "text": "Nitelikli yatırımcılara borçlanma aracı ihracı"
+    },
+    {
+      "kind": "debt",
+      "code": "ARCLK",
+      "index": 1716867,
+      "text": "Yurtiçinde borçlanma aracı İhraç Belgesinin SPK onayı "
+    },
+    {
+      "kind": "debt",
+      "code": "ARCLK",
+      "index": 1716868,
+      "text": "Yurtiçinde borçlanma aracı İhraç Belgesi "
     }
   ],
   "digest_date": "2026-12-23"
