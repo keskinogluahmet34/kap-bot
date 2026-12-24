@@ -1,5 +1,5 @@
 {
-  "last_index": 1716282,
+  "last_index": 1716286,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -141,6 +141,12 @@
       "code": "THYAO",
       "index": 1716273,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "debt",
+      "code": "AEFES",
+      "index": 1716283,
+      "text": "Yurt İçinde Borçlanma Aracı İhracı Hk."
     }
   ],
   "digest_date": "2026-12-23"
