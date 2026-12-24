@@ -26,15 +26,15 @@
       "previous": "4.3%"
     },
     {
-      "key": "ff202612240105|JPY|BOJ Gov Ueda Speaks",
-      "time": "2026-12-24T01:05:00+00:00",
+      "key": "ff202612240435|JPY|BOJ Gov Ueda Speaks",
+      "time": "2026-12-24T04:35:00+00:00",
       "title": "BOJ Gov Ueda Speaks",
       "currency": "JPY",
       "forecast": "",
       "previous": ""
     }
   ],
-  "ff_high_fetched": "2026-12-24T03:30:56.653430+00:00",
+  "ff_high_fetched": "2026-12-24T04:30:56.384458+00:00",
   "inv_high": [
     {
       "id": "inv562806",
@@ -141,6 +141,7 @@
     "ff202612231330|CAD|GDP m/m": "2026-12-23T12:31:20.159882+00:00",
     "ff202612231330|USD|Core PCE Price Index m/m": "2026-12-23T12:31:20.159882+00:00",
     "ff202612231330|USD|Final GDP q/q": "2026-12-23T12:31:20.159882+00:00",
-    "ff202612240105|JPY|BOJ Gov Ueda Speaks": "2026-12-24T00:05:38.010999+00:00"
+    "ff202612240105|JPY|BOJ Gov Ueda Speaks": "2026-12-24T00:05:38.010999+00:00",
+    "ff202612240435|JPY|BOJ Gov Ueda Speaks": "2026-12-24T04:30:56.384458+00:00"
   }
 }
