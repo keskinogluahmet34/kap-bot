@@ -1,5 +1,5 @@
 {
-  "last_index": 1716255,
+  "last_index": 1716263,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -123,6 +123,12 @@
       "code": "TTKOM",
       "index": 1716241,
       "text": "Fitch Ratings Kredi Derecelendirme Açıklaması"
+    },
+    {
+      "kind": "insider",
+      "code": "TKFEN",
+      "index": 1716258,
+      "text": "Pay Alım Satım Bildirimi"
     }
   ],
   "digest_date": "2026-12-23"
