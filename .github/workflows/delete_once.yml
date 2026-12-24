@@ -1,0 +1,21 @@
+name: HACIM mesaj sil (tek sefer)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/delete_once.yml'
+      - 'delete_once.py'
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - name: Mesajları sil
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: python delete_once.py
