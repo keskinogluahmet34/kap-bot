@@ -1,5 +1,5 @@
 {
-  "last_index": 1716858,
+  "last_index": 1716866,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -189,6 +189,12 @@
       "code": "SASA",
       "index": 1716853,
       "text": "Yurt Dışında Borçlanma Aracı İhracına İlişkin SPK Onayı"
+    },
+    {
+      "kind": "debt",
+      "code": "YKBNK",
+      "index": 1716861,
+      "text": "Nitelikli yatırımcılara borçlanma aracı ihracı"
     }
   ],
   "digest_date": "2026-12-23"
