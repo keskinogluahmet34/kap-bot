@@ -1,5 +1,5 @@
 {
-  "last_index": 1716896,
+  "last_index": 1716897,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -117,6 +117,12 @@
       "code": "CVKMD",
       "index": 1716889,
       "text": "Kredi Derecelendirme Notu"
+    },
+    {
+      "kind": "debt",
+      "code": "TCELL",
+      "index": 1716897,
+      "text": "Kira Sertifikası İhraç Kararı "
     }
   ],
   "digest_date": "2026-12-24"
