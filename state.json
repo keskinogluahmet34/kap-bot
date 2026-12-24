@@ -1,5 +1,5 @@
 {
-  "last_index": 1716885,
+  "last_index": 1716889,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -111,6 +111,13 @@
     ]
   },
   "fin_queue": [],
-  "digest": [],
+  "digest": [
+    {
+      "kind": "rating",
+      "code": "CVKMD",
+      "index": 1716889,
+      "text": "Kredi Derecelendirme Notu"
+    }
+  ],
   "digest_date": "2026-12-24"
 }
