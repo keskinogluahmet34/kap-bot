@@ -1,5 +1,5 @@
 {
-  "last_index": 1716619,
+  "last_index": 1716625,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -159,6 +159,12 @@
       "code": "ALBRK",
       "index": 1716617,
       "text": "Fitch Ratings Kredi Derecelendirme Notları Hakkında"
+    },
+    {
+      "kind": "rating",
+      "code": "CVKMD",
+      "index": 1716624,
+      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
     }
   ],
   "digest_date": "2026-12-23"
