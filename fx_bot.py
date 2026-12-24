@@ -421,6 +421,19 @@ def main() -> None:
     high = ff_events + inv_only
     high.sort(key=lambda e: e["time"])
 
+    # Aynı gün içinde özdeş başlık tekrarını tek olaya indir (en erken saati tut).
+    # Forex Factory konuşmaları (ör. "BOJ Gov Ueda Speaks") sık sık birkaç saate
+    # yazıyor; yoksa aynı konuşma için iki ayrı hatırlatma giderdi.
+    seen, deduped = set(), []
+    for e in high:
+        key = (e["currency"], e["title"].strip().lower(),
+               e["time"].astimezone(ISTANBUL).date())
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(e)
+    high = deduped
+
     # Sabah listesi
     if not first_run and high:
         send_daily_digest(high, now, state, thread_id)
