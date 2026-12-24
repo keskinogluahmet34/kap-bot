@@ -1,5 +1,5 @@
 {
-  "last_index": 1716569,
+  "last_index": 1716586,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -147,6 +147,12 @@
       "code": "AEFES",
       "index": 1716283,
       "text": "Yurt İçinde Borçlanma Aracı İhracı Hk."
+    },
+    {
+      "kind": "insider",
+      "code": "TABGD",
+      "index": 1716576,
+      "text": "Pay Alım Satım Bildirimi"
     }
   ],
   "digest_date": "2026-12-23"
