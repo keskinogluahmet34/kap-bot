@@ -1,5 +1,5 @@
 {
-  "last_index": 1717191,
+  "last_index": 1717218,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -147,6 +147,12 @@
       "code": "GLYHO",
       "index": 1717116,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "debt",
+      "code": "OTKAR",
+      "index": 1717201,
+      "text": "İhraç Belgesi"
     }
   ],
   "digest_date": "2026-12-24"
