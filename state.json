@@ -1,5 +1,5 @@
 {
-  "last_index": 1717285,
+  "last_index": 1717291,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -165,6 +165,12 @@
       "code": "GUBRF",
       "index": 1717272,
       "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
+    },
+    {
+      "kind": "insider",
+      "code": "AKSA",
+      "index": 1717289,
+      "text": "Pay Alım Satım Bildirimi\n"
     }
   ],
   "digest_date": "2026-12-24"
