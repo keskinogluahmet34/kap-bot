@@ -1,5 +1,5 @@
 {
-  "last_index": 1717449,
+  "last_index": 1717462,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -111,67 +111,6 @@
     ]
   },
   "fin_queue": [],
-  "digest": [
-    {
-      "kind": "rating",
-      "code": "CVKMD",
-      "index": 1716889,
-      "text": "Kredi Derecelendirme Notu"
-    },
-    {
-      "kind": "debt",
-      "code": "TCELL",
-      "index": 1716897,
-      "text": "Kira Sertifikası İhraç Kararı "
-    },
-    {
-      "kind": "insider",
-      "code": "ENKAI",
-      "index": 1716941,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "insider",
-      "code": "EREGL",
-      "index": 1716942,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "debt",
-      "code": "AKBNK",
-      "index": 1716993,
-      "text": "Nitelikli Yatırımcılara Yapılan Tahvil İhracı"
-    },
-    {
-      "kind": "insider",
-      "code": "GLYHO",
-      "index": 1717116,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "debt",
-      "code": "OTKAR",
-      "index": 1717201,
-      "text": "İhraç Belgesi"
-    },
-    {
-      "kind": "invest",
-      "code": "EUREN",
-      "index": 1717255,
-      "text": "Teşvik Belgesi Kapama Başvurusu"
-    },
-    {
-      "kind": "rating",
-      "code": "GUBRF",
-      "index": 1717272,
-      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
-    },
-    {
-      "kind": "insider",
-      "code": "AKSA",
-      "index": 1717289,
-      "text": "Pay Alım Satım Bildirimi\n"
-    }
-  ],
-  "digest_date": "2026-12-24"
+  "digest": [],
+  "digest_date": "2026-12-25"
 }
