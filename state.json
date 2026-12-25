@@ -1,5 +1,5 @@
 {
-  "last_index": 1716991,
+  "last_index": 1716997,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -135,6 +135,12 @@
       "code": "EREGL",
       "index": 1716942,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "debt",
+      "code": "AKBNK",
+      "index": 1716993,
+      "text": "Nitelikli Yatırımcılara Yapılan Tahvil İhracı"
     }
   ],
   "digest_date": "2026-12-24"
