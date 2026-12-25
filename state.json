@@ -1,5 +1,5 @@
 {
-  "last_index": 1716940,
+  "last_index": 1716941,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -123,6 +123,12 @@
       "code": "TCELL",
       "index": 1716897,
       "text": "Kira Sertifikası İhraç Kararı "
+    },
+    {
+      "kind": "insider",
+      "code": "ENKAI",
+      "index": 1716941,
+      "text": "Pay Alım Satım Bildirimi"
     }
   ],
   "digest_date": "2026-12-24"
