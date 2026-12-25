@@ -1,5 +1,5 @@
 {
-  "last_index": 1717252,
+  "last_index": 1717258,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -153,6 +153,12 @@
       "code": "OTKAR",
       "index": 1717201,
       "text": "İhraç Belgesi"
+    },
+    {
+      "kind": "invest",
+      "code": "EUREN",
+      "index": 1717255,
+      "text": "Teşvik Belgesi Kapama Başvurusu"
     }
   ],
   "digest_date": "2026-12-24"
