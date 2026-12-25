@@ -36,10 +36,8 @@
   ],
   "ff_high_fetched": "2026-12-25T11:20:49.885717+00:00",
   "inv_high": [],
-  "inv_high_fetched": "2026-12-25T10:41:01.149269+00:00",
+  "inv_high_fetched": "2026-12-25T12:05:49.754790+00:00",
   "reported_ff": {
-    "ff202612171200|GBP|MPC Official Bank Rate Votes": "2026-12-17T12:05:34.516016+00:00",
-    "ff202612171200|GBP|Official Bank Rate": "2026-12-17T12:05:34.516016+00:00",
     "ff202612171315|EUR|Main Refinancing Rate": "2026-12-17T13:20:50.095190+00:00",
     "ff202612171200|GBP|Monetary Policy Summary": "2026-12-17T18:01:05.018913+00:00",
     "ff202612171315|EUR|Monetary Policy Statement": "2026-12-17T19:15:44.648338+00:00",
