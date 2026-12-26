@@ -1,5 +1,5 @@
 {
-  "digest_date": "2026-12-25",
+  "digest_date": "2026-12-26",
   "ff_high": [
     {
       "key": "ff202612231330|CAD|GDP m/m",
@@ -34,9 +34,9 @@
       "previous": ""
     }
   ],
-  "ff_high_fetched": "2026-12-26T04:01:06.720755+00:00",
+  "ff_high_fetched": "2026-12-26T05:01:19.526251+00:00",
   "inv_high": [],
-  "inv_high_fetched": "2026-12-26T03:55:41.772823+00:00",
+  "inv_high_fetched": "2026-12-26T05:01:19.526251+00:00",
   "reported_ff": {
     "ff202612180253|JPY|BOJ Policy Rate": "2026-12-18T08:55:36.595017+00:00",
     "ff202612180253|JPY|Monetary Policy Statement": "2026-12-18T08:55:36.595017+00:00",
