@@ -2,39 +2,15 @@
   "digest_date": "2026-12-27",
   "ff_high": [
     {
-      "key": "ff202612231330|CAD|GDP m/m",
-      "time": "2026-12-23T13:30:00+00:00",
-      "title": "GDP m/m",
-      "currency": "CAD",
-      "forecast": "0.2%",
-      "previous": "-0.3%"
-    },
-    {
-      "key": "ff202612231330|USD|Core PCE Price Index m/m",
-      "time": "2026-12-23T13:30:00+00:00",
-      "title": "Core PCE Price Index m/m",
+      "key": "ff202612301900|USD|FOMC Meeting Minutes",
+      "time": "2026-12-30T19:00:00+00:00",
+      "title": "FOMC Meeting Minutes",
       "currency": "USD",
-      "forecast": "0.2%",
-      "previous": "0.3%"
-    },
-    {
-      "key": "ff202612231330|USD|Final GDP q/q",
-      "time": "2026-12-23T13:30:00+00:00",
-      "title": "Final GDP q/q",
-      "currency": "USD",
-      "forecast": "4.3%",
-      "previous": "4.3%"
-    },
-    {
-      "key": "ff202612240344|JPY|BOJ Gov Ueda Speaks",
-      "time": "2026-12-24T03:44:00+00:00",
-      "title": "BOJ Gov Ueda Speaks",
-      "currency": "JPY",
       "forecast": "",
       "previous": ""
     }
   ],
-  "ff_high_fetched": "2026-12-27T05:40:40.314604+00:00",
+  "ff_high_fetched": "2026-12-27T06:40:38.339164+00:00",
   "inv_high": [],
   "inv_high_fetched": "2026-12-27T05:16:00.990404+00:00",
   "reported_ff": {
