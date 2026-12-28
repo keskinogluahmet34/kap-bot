@@ -1,5 +1,5 @@
 {
-  "last_index": 1718185,
+  "last_index": 1718190,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -158,6 +158,12 @@
       "code": "YKBNK",
       "index": 1718156,
       "text": "Nitelikli yatırımcılara borçlanma aracı ihracı"
+    },
+    {
+      "kind": "insider",
+      "code": "RYSAS",
+      "index": 1718189,
+      "text": "RYGYO Pay Alım Bildirimi "
     }
   ],
   "digest_date": "2026-12-27"
