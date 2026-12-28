@@ -209,19 +209,20 @@ def page_html(title: str, span: str, right: str, rows: str, note: str) -> str:
                     for w, f in ((500, "Medium"), (600, "SemiBold"), (700, "Bold"), (800, "ExtraBold")))
     return f"""<!doctype html><html lang=tr><meta charset=utf-8><style>{fonts}
 *{{box-sizing:border-box}}body{{margin:0;width:1080px;font-family:Inter,sans-serif;font-weight:500;color:#0b111c;background:#fff}}
-.p{{padding:44px 52px 40px}}.h{{display:flex;align-items:center;gap:48px}}.h img{{width:320px;border-radius:14px}}
+.p{{padding:44px 52px 40px}}.h{{display:flex;align-items:center;gap:48px}}.h img{{width:340px;mix-blend-mode:lighten}}
+.top{{background:#0e151d;color:#fff;margin:-44px -52px 0;padding:34px 52px 0}}
 .k{{font-size:19px;letter-spacing:3px;font-weight:600}}.l{{width:60px;height:4px;background:#b8923f;margin:16px 0}}
 h1{{font-size:56px;font-weight:700;margin:0;letter-spacing:-1.5px}}
-.d{{background:#0b111c;color:#fff;margin-top:22px;padding:18px 30px;display:flex;align-items:baseline;gap:22px;font-weight:700}}
+.d{{color:#fff;margin-top:22px;border-top:2px solid #b8923f;padding:20px 0 26px;display:flex;align-items:baseline;gap:22px;font-weight:700}}
 .d b{{font-size:84px;line-height:1.05;color:#b8923f;font-weight:800}}.d span{{font-size:38px;letter-spacing:5px}}
 .d em{{margin-left:auto;font-style:normal;color:#c9a04a;font-size:26px;letter-spacing:2px}}
 table{{width:100%;border-collapse:collapse;margin-top:30px;font-size:24px}}th{{background:#0b111c;color:#fff;text-align:left;padding:18px;font-size:21px}}
 td{{padding:12px 18px;border-bottom:2px solid #e8eaee}}.n{{font-weight:600}}.c{{text-align:center;white-space:nowrap}}.g{{color:#4b5361}}
 .day td{{background:#eceef2;font-weight:700;font-size:21px;letter-spacing:1.5px;border:0}}.day span{{color:#8a6820;margin-left:10px}}
 .none{{color:#4b5361}}.imp td{{background:#f5e9d0}}td i,.note i{{font-style:normal;color:#a97f22;font-size:27px}}
-.note{{font-size:22px;margin:26px 0 0}}.f{{background:#b8923f;text-align:center;font-weight:700;font-size:36px;padding:26px}}</style>
-<div class=p><div class=h><img src="{assets}/logo.png"><div><div class=k>FX &amp; EKONOMİ</div><div class=l></div><h1>{title}</h1></div></div>
-<div class=d>{span}<em>{right}</em></div>
+.note{{font-size:22px;margin:26px 0 0}}.f{{background:#0e151d;color:#d9ae55;text-align:center;font-weight:700;font-size:36px;padding:26px}}</style>
+<div class=p><div class=top><div class=h><img src="{assets}/logo.png"><div><div class=k>FX &amp; EKONOMİ</div><div class=l></div><h1>{title}</h1></div></div>
+<div class=d>{span}<em>{right}</em></div></div>
 <table><tr><th>Saat<th>Para<th>Veri<th class=c>Beklenti<th class=c>Önceki</tr>{rows}</table>
 <p class=note>{note}</p></div><div class=f>Hacim Bizimle Güzeldir 💫</div></html>"""
 

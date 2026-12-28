@@ -37,10 +37,11 @@ def page(kicker: str, title: str, big: str, right: str, body: str, brand: bool =
     foot = "<div class=f>Hacim Bizimle Güzeldir 💫</div>" if brand else "<div class='f thin'></div>"
     return f"""<!doctype html><html lang=tr><meta charset=utf-8><style>{fonts}
 *{{box-sizing:border-box}}body{{margin:0;width:1080px;font-family:Inter,sans-serif;font-weight:500;color:#0b111c;background:#fff}}
-.p{{padding:36px 52px 34px}}.h{{display:flex;align-items:center;gap:44px}}.h img{{width:300px;border-radius:14px}}
+.p{{padding:36px 52px 34px}}.h{{display:flex;align-items:center;gap:44px}}.h img{{width:320px;mix-blend-mode:lighten}}
+.top{{background:#0e151d;color:#fff;margin:-36px -52px 0;padding:30px 52px 0}}
 .k{{font-size:20px;letter-spacing:3px;font-weight:600}}.l{{width:60px;height:4px;background:#b8923f;margin:14px 0}}
 h1{{font-size:46px;line-height:1.15;font-weight:700;margin:0;letter-spacing:-1px}}
-.d{{background:#0b111c;color:#c9a04a;margin-top:24px;padding:20px 28px;display:flex;align-items:center;gap:30px}}
+.d{{color:#c9a04a;margin-top:22px;border-top:2px solid #b8923f;padding:24px 0 28px;display:flex;align-items:center;gap:30px}}
 .d b{{font-size:60px;line-height:1;font-weight:800;color:#c9a04a;white-space:nowrap}}
 .d span{{margin-left:auto;text-align:right;color:#fff;font-size:27px;font-weight:600;line-height:1.3}}
 table{{width:100%;border-collapse:collapse;margin-top:22px;font-size:29px}}th{{background:#0b111c;color:#fff;text-align:left;padding:15px 18px;font-size:23px}}
@@ -48,9 +49,9 @@ td{{padding:15px 18px;border-bottom:2px solid #e8eaee;line-height:1.35;vertical-
 .s{{background:#f5e9d0;font-weight:700;font-size:28px;padding:14px 18px;margin-top:24px}}.s+table{{margin-top:0}}
 .up{{color:#17713f;font-weight:700}}.down{{color:#b3261e;font-weight:700}}.big{{font-size:38px;font-weight:800}}
 .head{{font-size:42px;line-height:1.3;font-weight:700;margin:30px 0 6px}}.sub{{font-size:27px;color:#4b5361;margin:12px 0 0}}
-.note{{font-size:22px;color:#4b5361;margin:22px 0 0}}.f{{background:#b8923f;text-align:center;font-weight:700;font-size:32px;padding:20px}}.thin{{padding:9px}}</style>
-<div class=p><div class=h>{logo}<div><div class=k>{esc(kicker)}</div><div class=l></div><h1>{esc(title)}</h1></div></div>
-<div class=d><b>{esc(big)}</b><span>{esc(right)}</span></div>{body}{f'<p class=note>{esc(note)}</p>' if note else ''}</div>{foot}</html>"""
+.note{{font-size:22px;color:#4b5361;margin:22px 0 0}}.f{{background:#0e151d;color:#d9ae55;text-align:center;font-weight:700;font-size:32px;padding:20px}}.thin{{padding:9px}}</style>
+<div class=p><div class=top><div class=h>{logo}<div><div class=k>{esc(kicker)}</div><div class=l></div><h1>{esc(title)}</h1></div></div>
+<div class=d><b>{esc(big)}</b><span>{esc(right)}</span></div></div>{body}{f'<p class=note>{esc(note)}</p>' if note else ''}</div>{foot}</html>"""
 
 
 def send_card(page_html: str, caption: str, text: str, thread_id: str = "") -> bool:
