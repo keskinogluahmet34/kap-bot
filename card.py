@@ -37,7 +37,7 @@ def page(kicker: str, title: str, big: str, right: str, body: str, brand: bool =
     foot = "<div class=f>Hacim Bizimle Güzeldir 💫</div>" if brand else "<div class='f thin'></div>"
     return f"""<!doctype html><html lang=tr><meta charset=utf-8><style>{fonts}
 *{{box-sizing:border-box}}body{{margin:0;width:1080px;font-family:Inter,sans-serif;font-weight:500;color:#0b111c;background:#fff}}
-.p{{padding:36px 52px 34px}}.h{{display:flex;align-items:center;gap:44px}}.h img{{width:210px}}
+.p{{padding:36px 52px 34px}}.h{{display:flex;align-items:center;gap:44px}}.h img{{width:300px;border-radius:14px}}
 .k{{font-size:20px;letter-spacing:3px;font-weight:600}}.l{{width:60px;height:4px;background:#b8923f;margin:14px 0}}
 h1{{font-size:46px;line-height:1.15;font-weight:700;margin:0;letter-spacing:-1px}}
 .d{{background:#0b111c;color:#c9a04a;margin-top:24px;padding:20px 28px;display:flex;align-items:center;gap:30px}}

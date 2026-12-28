@@ -209,7 +209,7 @@ def page_html(title: str, span: str, right: str, rows: str, note: str) -> str:
                     for w, f in ((500, "Medium"), (600, "SemiBold"), (700, "Bold"), (800, "ExtraBold")))
     return f"""<!doctype html><html lang=tr><meta charset=utf-8><style>{fonts}
 *{{box-sizing:border-box}}body{{margin:0;width:1080px;font-family:Inter,sans-serif;font-weight:500;color:#0b111c;background:#fff}}
-.p{{padding:44px 52px 40px}}.h{{display:flex;align-items:center;gap:48px}}.h img{{width:250px}}
+.p{{padding:44px 52px 40px}}.h{{display:flex;align-items:center;gap:48px}}.h img{{width:320px;border-radius:14px}}
 .k{{font-size:19px;letter-spacing:3px;font-weight:600}}.l{{width:60px;height:4px;background:#b8923f;margin:16px 0}}
 h1{{font-size:56px;font-weight:700;margin:0;letter-spacing:-1.5px}}
 .d{{background:#0b111c;color:#fff;margin-top:22px;padding:18px 30px;display:flex;align-items:baseline;gap:22px;font-weight:700}}
