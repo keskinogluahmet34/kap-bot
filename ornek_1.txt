@@ -1,0 +1,36 @@
+User-agent: *
+Disallow: /images/dummy
+Disallow: /Flash
+Disallow: /piyasa/intradaydata
+Disallow: /piyasa/refdata
+Disallow: /uyelik
+Disallow: /dynamics
+Disallow: /bizeulasin
+Disallow: /haberler/haber/2002383-johnson-johnsonda-turkiyeden-onemli-atama
+Disallow: /haberler/haber/2002383-johnson-johnson-turkiye-genel-muduru-hakan-ergen-atanmasi-sasirtti
+Disallow: /index
+Disallow: /arama
+Disallow: /liste/arama
+Disallow: /yorumlar/liste
+Disallow: /imkb-haberleri/*
+Disallow: /etiket
+Disallow: /grafik/*
+Disallow: /info/gizlilik-politikasi
+Disallow: /cerez-politikasi
+Disallow: /tcmb/detay/*
+Disallow: /haberdetay/siblings/*
+Disallow: /haberdetay/preview/*
+Disallow: /infinite/*
+Disallow: /infinite/kategori/*
+Disallow: /settings
+Disallow: /finance-slider-data
+Disallow: /breaking-news-widget
+Disallow: /most-read-news
+Disallow: /most-read-news-vertical
+Disallow: /menu-widget
+Disallow: /web-view/yatirim-fonlari/fon-portfoy-dagilim
+
+Allow: /dynamics/vdo/
+
+Sitemap: https://www.bloomberght.com/sitemap.xml
+Sitemap: https://www.bloomberght.com/sitemap_google_news.xml
