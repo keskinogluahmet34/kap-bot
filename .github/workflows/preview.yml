@@ -7,6 +7,9 @@ permissions:
   contents: write
 jobs:
   preview:
+    strategy:
+      fail-fast: false
+      matrix: {n: [1, 2, 3, 4, 5, 6, 7, 8]}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,11 +18,12 @@ jobs:
           python - <<'P'
           from datetime import date
           import weekly_fx as w
-          for name, monday in (("bu", date(2026,12,28)),):
+          for name, monday in (("bu", date(2026,12,28)), ("gelecek", date(2027,1,4))):
               ev = w.choose(w.fetch_week(monday))
-              for e in ev: print(name, e["time"], e["currency"], e["stars"], e["title"], "|", e["forecast"], "|", e["previous"])
-              open(f"onizleme_{name}.png","wb").write(w.render(w.build_html(monday, ev)))
+              for e in ev: print("ROW", name, e["time"], e["currency"], e["stars"], e["title"], "|", e["forecast"], "|", e["previous"])
+              if ev: open(f"onizleme_{name}_${{ matrix.n }}.png","wb").write(w.render(w.build_html(monday, ev)))
           P
       - run: |
           git config user.name kap-bot; git config user.email kap-bot@users.noreply.github.com
-          git add onizleme_*.png && git commit -qm "önizleme" && git push -q
+          git add onizleme_*_${{ matrix.n }}.png 2>/dev/null || exit 0
+          git commit -qm "önizleme"; for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep 3; done

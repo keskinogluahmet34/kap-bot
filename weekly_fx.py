@@ -1,8 +1,9 @@
 """Haftalık veri takvimi görselini FX konularına haftada bir kez gönderir.
 
 Her pazar 21:00'den (TSİ) sonra gelecek haftanın tablosunu kendisi hazırlar:
-Forex Factory'nin kırmızı verileri ve haftalık işsizlik başvuruları ★ ile işaretlenir,
-yer kalırsa orta etkililer eklenir. Türkiye verileri TradingView'den gelir.
+Investing.com'un 3 yıldızlı verileri ★ ile işaretlenir, yer kalırsa 2 yıldızlılar eklenir.
+Investing bazı turlarda sunucuyu engellediği için 20:00'den itibaren her tur denenir ve
+veriler saklanır. 22:00'ye kadar hiç alınamazsa Forex Factory + TradingView kullanılır.
 weekly/<pazartesi tarihi>.png elle konmuşsa o hafta için hazır görsel gönderilir.
 Gönderilenler state_weekly.json içinde tutulur (grup numaraları yazılmaz).
 """
@@ -86,7 +87,29 @@ def title_tr(title: str) -> str:
 
 
 def fetch_week(monday: date) -> list[dict]:
-    """Forex Factory'nin orta ve yüksek etkili verileri + Türkiye verileri (TradingView)."""
+    """Investing.com'dan haftanın 2 ve 3 yıldızlı verileri; engellenirse boş liste."""
+    from fx_bot import fetch_investing
+    start = datetime(monday.year, monday.month, monday.day, tzinfo=ISTANBUL)
+    end = start + timedelta(days=5)
+    try:
+        found = fetch_investing(datetime.now(ISTANBUL), 2, start - timedelta(days=1), end)
+    except Exception as exc:
+        print(f"Investing okunamadı: {type(exc).__name__}")
+        return []
+    seen, rows = set(), []
+    for e in found:
+        title = " ".join(e["title"].split())
+        key = (e["time"], e["currency"], title)
+        if start <= e["time"] < end and e["currency"] in MAIN and key not in seen:
+            seen.add(key)
+            rows.append({"time": e["time"], "currency": e["currency"], "title": title, "stars": e["stars"],
+                         "forecast": e["forecast"], "previous": e["previous"], "ready": True})
+    print(f"Hafta: {len(rows)} veri, {sum(e['stars'] >= 3 for e in rows)} önemli")
+    return rows
+
+
+def fetch_week_backup(monday: date) -> list[dict]:
+    """Yedek: Forex Factory'nin orta ve yüksek etkili verileri + Türkiye verileri (TradingView)."""
     from fx_bot import FF_URL, UA, fetch_tradingview
     start = datetime(monday.year, monday.month, monday.day, tzinfo=ISTANBUL)
     end = start + timedelta(days=5)
@@ -126,11 +149,11 @@ def fetch_week(monday: date) -> list[dict]:
 
 
 def choose(events: list[dict]) -> list[dict]:
-    top = [e for e in events if e["stars"] == 3]
+    top = [e for e in events if e["stars"] >= 3]
     rest = sorted((e for e in events if e["stars"] == 2), key=lambda e: (MAIN.index(e["currency"]), e["time"]))
     out = top + rest[:max(0, MAX_ROWS - len(top))]
     for e in out:
-        e["title"] = title_tr(e["title"])
+        e["title"] = e["title"] if e.get("ready") else title_tr(e["title"])
     out += [e for e in events if e["stars"] == 0]
     return sorted(out, key=lambda e: (e["time"], MAIN.index(e["currency"])))
 
@@ -239,6 +262,13 @@ def share(monday: date, png: bytes, state: dict) -> None:
             save_state(STATE, {"week": str(monday), "done": done})
 
 
+def load_rows(state: dict, monday: date) -> list[dict]:
+    saved = state.get("next", {})
+    if saved.get("week") != str(monday):
+        return []
+    return [{**e, "time": datetime.fromisoformat(e["time"])} for e in saved.get("rows", [])]
+
+
 def main() -> None:
     if not env("FX_THREAD_ID"):
         return
@@ -250,7 +280,7 @@ def main() -> None:
     if ready.exists():
         share(monday, ready.read_bytes(), state)
 
-    if now.weekday() != 6 or now.hour < 21:     # otomatik tablo: yalnız pazar 21:00–23:59
+    if now.weekday() != 6 or now.hour < 20:     # otomatik tablo: yalnız pazar akşamı
         return
     monday += timedelta(days=7)
     state = load_state(STATE)
@@ -258,10 +288,19 @@ def main() -> None:
         return
     ready = BASE_DIR / "weekly" / f"{monday}.png"
     if ready.exists():
-        share(monday, ready.read_bytes(), state)
+        if now.hour >= 21:
+            share(monday, ready.read_bytes(), state)
         return
-    events = choose(fetch_week(monday))
-    if events:
+    # Veriyi 20:00'den itibaren topla ve sakla, 21:00'de gönder
+    events = load_rows(state, monday)
+    if not events:
+        events = choose(fetch_week(monday))
+        if not events and now.hour >= 22:
+            events = choose(fetch_week_backup(monday))
+        if events:
+            state["next"] = {"week": str(monday), "rows": [{**e, "time": e["time"].isoformat()} for e in events]}
+            save_state(STATE, state)
+    if events and now.hour >= 21:
         share(monday, render(build_html(monday, events)), state)
 
 
