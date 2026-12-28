@@ -2,7 +2,7 @@ name: Haftalık tablo önizleme
 on:
   push:
     branches: [claude/haftalik-takvim]
-    paths: [.github/workflows/preview.yml]
+    paths: [weekly_fx.py]
 permissions:
   contents: write
 jobs:
@@ -13,11 +13,13 @@ jobs:
       - run: pip install -q requests beautifulsoup4
       - run: |
           python - <<'P'
-          import json, requests
-          from fx_bot import UA, TV_COUNTRIES, FF_URL
-          r = requests.get("https://economic-calendar.tradingview.com/events", params={"from":"2026-12-27T21:00:00.000Z","to":"2027-01-08T21:00:00.000Z","countries":TV_COUNTRIES}, headers={"Origin":"https://www.tradingview.com","Referer":"https://www.tradingview.com/","User-Agent":UA}, timeout=30)
-          json.dump(r.json(), open("ornek_tv.json","w"))
-          json.dump(requests.get(FF_URL, headers={"User-Agent":UA}, timeout=30).json(), open("ornek_ff.json","w"))
+          from datetime import date, datetime, timezone
+          import weekly_fx as w, fx_bot as f
+          m = date(2026,12,28)
+          open("onizleme_hafta.png","wb").write(w.render(w.build_html(m, w.choose(w.fetch_week(m)))))
+          S=[('BOJ Gov Ueda Speaks','JPY',4,35,'',''),('Final GDP q/q','USD',13,30,'4.3%','4.3%'),('Core PCE Price Index m/m','USD',13,30,'0.2%','0.3%')]
+          E=[{"time":datetime(2026,12,23,h,mi,tzinfo=timezone.utc),"currency":c,"title":f.turkish_title(t),"forecast":a,"previous":b,"stars":3} for t,c,h,mi,a,b in S]
+          open("onizleme_gun.png","wb").write(w.render(w.build_day_html(date(2026,12,23), E)))
           P
           git config user.name kap-bot; git config user.email kap-bot@users.noreply.github.com
-          git add ornek_*.json; git commit -qm "örnek veri"; git push -q
+          git add onizleme_*.png; git commit -qm "önizleme"; git push -q

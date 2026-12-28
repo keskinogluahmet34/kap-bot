@@ -1,9 +1,9 @@
 """Haftalık veri takvimi görselini FX konularına haftada bir kez gönderir.
 
 Her pazar 21:00'den (TSİ) sonra gelecek haftanın tablosunu kendisi hazırlar:
-Investing.com'un 3 yıldızlı verileri ★ ile işaretlenir, yer kalırsa 2 yıldızlılar eklenir.
-Investing bazı turlarda sunucuyu engellediği için 20:00'den itibaren her tur denenir ve
-veriler saklanır. 22:00'ye kadar hiç alınamazsa Forex Factory + TradingView kullanılır.
+Forex Factory'nin kırmızı verileri ve haftalık işsizlik başvuruları ★ ile işaretlenir,
+bilinen diğer veriler yer kaldıkça eklenir. Türkiye verileri TradingView'den gelir.
+Veriler 20:00'den itibaren toplanıp saklanır. Günlük FX listesinin tablosu da buradan çizilir.
 weekly/<pazartesi tarihi>.png elle konmuşsa o hafta için hazır görsel gönderilir.
 Gönderilenler state_weekly.json içinde tutulur (grup numaraları yazılmaz).
 """
@@ -28,7 +28,7 @@ MONTHS = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
 
 DAYS = ["PAZARTESİ", "SALI", "ÇARŞAMBA", "PERŞEMBE", "CUMA"]
 MAIN = ["USD", "EUR", "TRY", "GBP", "JPY", "CNY", "CHF", "CAD", "AUD", "NZD"]
-MAX_ROWS = 24          # tablo telefonda okunur kalsın; 3 yıldızlılar her zaman girer
+MAX_ROWS = 18          # tablo telefonda okunur kalsın; 3 yıldızlılar her zaman girer
 
 
 def upper_tr(text: str) -> str:
@@ -66,17 +66,34 @@ TITLES = {
     "SNB Policy Rate": "SNB Faiz Kararı", "SNB Press Conference": "SNB Basın Toplantısı", "Overnight Rate": "BoC Faiz Kararı", "BOC Rate Statement": "BoC Faiz Açıklaması",
     "Cash Rate": "RBA Faiz Kararı", "RBA Rate Statement": "RBA Faiz Açıklaması", "RBA Press Conference": "RBA Basın Toplantısı",
     "Official Cash Rate": "RBNZ Faiz Kararı", "RBNZ Rate Statement": "RBNZ Faiz Açıklaması", "KOF Economic Barometer": "KOF Öncü Göstergesi",
-    "Inflation Rate YoY": "TÜFE (yıllık)", "Inflation Rate MoM": "TÜFE (aylık)", "TCMB Interest Rate Decision": "TCMB Faiz Kararı",
-    "Economic Confidence Index": "Ekonomik Güven Endeksi", "Balance of Trade": "Dış Ticaret Dengesi", "Consumer Confidence": "Tüketici Güven Endeksi",
-    "GDP Growth Rate YoY": "GSYİH Büyümesi (yıllık)", "Current Account": "Cari İşlemler Dengesi", "Industrial Production YoY": "Sanayi Üretimi (yıllık)",
+    "HPI m/m": "FHFA Konut Fiyat Endeksi (aylık)", "Nationwide HPI m/m": "Nationwide Konut Fiyatları (aylık)",
+    "Spanish Flash CPI y/y": "İspanya Öncü TÜFE (yıllık)", "French Prelim CPI m/m": "Fransa Öncü TÜFE (aylık)",
+    "Prelim Industrial Production m/m": "Sanayi Üretimi (aylık, öncü)", "Retail Sales y/y": "Perakende Satışlar (yıllık)",
+    "BOJ Summary of Opinions": "BoJ Görüş Özeti", "Factory Orders m/m": "Fabrika Siparişleri (aylık)",
+    "German Factory Orders m/m": "Almanya Fabrika Siparişleri (aylık)", "German Industrial Production m/m": "Almanya Sanayi Üretimi (aylık)",
+    "German ZEW Economic Sentiment": "Almanya ZEW Endeksi", "German ifo Business Climate": "Almanya ifo Endeksi",
+    "German Unemployment Change": "Almanya İşsizlik Değişimi", "Sentix Investor Confidence": "Sentix Yatırımcı Güveni",
 }
-# Forex Factory'nin "orta" saydığı ama grupta önemli kabul edilenler
+TR_TITLES = {   # TradingView'deki Türkiye verileri: ad, yıldız
+    "Inflation Rate YoY": ("TÜFE (yıllık)", 3), "Inflation Rate MoM": ("TÜFE (aylık)", 3),
+    "TCMB Interest Rate Decision": ("TCMB Faiz Kararı", 3), "Interest Rate Decision": ("TCMB Faiz Kararı", 3),
+    "Unemployment Rate": ("İşsizlik Oranı", 2), "Economic Confidence Index": ("Ekonomik Güven Endeksi", 2),
+    "Consumer Confidence": ("Tüketici Güven Endeksi", 2), "Balance of Trade Final": ("Dış Ticaret Dengesi", 2),
+    "Current Account": ("Cari İşlemler Dengesi", 2), "GDP Growth Rate YoY": ("GSYİH Büyümesi (yıllık)", 2),
+    "Industrial Production YoY": ("Sanayi Üretimi (yıllık)", 2),
+}
+TR_NAMES = {name for name, _ in TR_TITLES.values()}
+COUNTRY = {"USD": "ABD", "EUR": "Euro Bölgesi", "TRY": "Türkiye", "GBP": "İngiltere", "JPY": "Japonya", "CNY": "Çin",
+           "CHF": "İsviçre", "CAD": "Kanada", "AUD": "Avustralya", "NZD": "Yeni Zelanda"}
+# Forex Factory'nin "orta/düşük" saydığı ama grupta önemli kabul edilenler
 ALSO_IMPORTANT = {"Unemployment Claims"}
 
 
 def title_tr(title: str) -> str:
     if title in TITLES:
         return TITLES[title]
+    if title in TR_NAMES:
+        return title
     m = re.match(r"(.+?) Speaks$", title)
     if m:                                     # çevirici "BOJ Gov"u bozuyor; kısaltmalara dokunma
         name = m.group(1)
@@ -87,29 +104,7 @@ def title_tr(title: str) -> str:
 
 
 def fetch_week(monday: date) -> list[dict]:
-    """Investing.com'dan haftanın 2 ve 3 yıldızlı verileri; engellenirse boş liste."""
-    from fx_bot import fetch_investing
-    start = datetime(monday.year, monday.month, monday.day, tzinfo=ISTANBUL)
-    end = start + timedelta(days=5)
-    try:
-        found = fetch_investing(datetime.now(ISTANBUL), 2, start - timedelta(days=1), end)
-    except Exception as exc:
-        print(f"Investing okunamadı: {type(exc).__name__}")
-        return []
-    seen, rows = set(), []
-    for e in found:
-        title = " ".join(e["title"].split())
-        key = (e["time"], e["currency"], title)
-        if start <= e["time"] < end and e["currency"] in MAIN and key not in seen:
-            seen.add(key)
-            rows.append({"time": e["time"], "currency": e["currency"], "title": title, "stars": e["stars"],
-                         "forecast": e["forecast"], "previous": e["previous"], "ready": True})
-    print(f"Hafta: {len(rows)} veri, {sum(e['stars'] >= 3 for e in rows)} önemli")
-    return rows
-
-
-def fetch_week_backup(monday: date) -> list[dict]:
-    """Yedek: Forex Factory'nin orta ve yüksek etkili verileri + Türkiye verileri (TradingView)."""
+    """Forex Factory haftalık takvimi + Türkiye verileri (TradingView)."""
     from fx_bot import FF_URL, UA, fetch_tradingview
     start = datetime(monday.year, monday.month, monday.day, tzinfo=ISTANBUL)
     end = start + timedelta(days=5)
@@ -120,6 +115,8 @@ def fetch_week_backup(monday: date) -> list[dict]:
     rows, seen = [], set()
 
     def add(when, cur, title, stars, forecast, previous):
+        if not stars:                          # tatil kaydını yerel gününe oturt
+            when = (when.astimezone(timezone.utc) + timedelta(hours=10)).replace(hour=0, minute=0)
         key = (when.astimezone(ISTANBUL).date(), cur, title)
         if start <= when < end and cur in MAIN and key not in seen:
             seen.add(key)
@@ -127,10 +124,12 @@ def fetch_week_backup(monday: date) -> list[dict]:
                          "forecast": forecast or "", "previous": previous or ""})
 
     for e in sorted(r.json(), key=lambda e: e.get("date") or ""):
-        stars = {"High": 3, "Medium": 2, "Holiday": 0}.get(e.get("impact"))
+        stars = {"High": 3, "Medium": 2, "Low": 1, "Holiday": 0}.get(e.get("impact"))
         if stars is None or not e.get("date"):
             continue
         title = e.get("title", "")
+        if stars in (1, 2) and title not in TITLES:
+            continue
         add(datetime.fromisoformat(e["date"]), e.get("country", ""), title,
             3 if title in ALSO_IMPORTANT else stars, e.get("forecast"), e.get("previous"))
     if not any(e["stars"] for e in rows):     # liste henüz yeni haftaya geçmemiş
@@ -140,8 +139,9 @@ def fetch_week_backup(monday: date) -> list[dict]:
         for e in fetch_tradingview(datetime.now(ISTANBUL), 2, start.astimezone(timezone.utc), end.astimezone(timezone.utc)):
             if e["currency"] == "TRY":
                 title = re.sub(r" \([^()]*\)$", "", e["title"])
-                big = title in ("Inflation Rate YoY", "TCMB Interest Rate Decision")
-                add(e["time"], "TRY", title, 3 if big else 2, e["forecast"], e["previous"])
+                if title in TR_TITLES:
+                    name, stars = TR_TITLES[title]
+                    add(e["time"], "TRY", name, stars, e["forecast"], e["previous"])
     except Exception as exc:
         print(f"Türkiye verileri okunamadı: {type(exc).__name__}")
     print(f"Hafta: {len(rows)} kayıt, {sum(e['stars'] == 3 for e in rows)} önemli")
@@ -150,39 +150,60 @@ def fetch_week_backup(monday: date) -> list[dict]:
 
 def choose(events: list[dict]) -> list[dict]:
     top = [e for e in events if e["stars"] >= 3]
-    rest = sorted((e for e in events if e["stars"] == 2), key=lambda e: (MAIN.index(e["currency"]), e["time"]))
+    rest = sorted((e for e in events if e["stars"] in (1, 2)), key=lambda e: (-e["stars"], MAIN.index(e["currency"]), e["time"]))
     out = top + rest[:max(0, MAX_ROWS - len(top))]
     for e in out:
-        e["title"] = e["title"] if e.get("ready") else title_tr(e["title"])
+        e["title"] = title_tr(e["title"])
     out += [e for e in events if e["stars"] == 0]
     return sorted(out, key=lambda e: (e["time"], MAIN.index(e["currency"])))
 
 
+def event_row(e: dict, star: bool) -> str:
+    esc = html.escape
+    return (f"<tr class={'imp' if star else 'std'}><td><b>{e['time'].astimezone(ISTANBUL):%H:%M}</b></td>"
+            f"<td><b>{esc(e['currency'])}</b></td><td class=n>{esc(e['title'])}{' <i>★</i>' if star else ''}</td>"
+            f"<td class=c><b>{esc(e['forecast']) or '—'}</b></td><td class='c g'>{esc(e['previous']) or '—'}</td></tr>")
+
+
+def holiday_names(events: list[dict]) -> str:
+    local = {"German": "Almanya", "French": "Fransa", "Italian": "İtalya"}
+    names = [local.get(e["title"].split()[0], COUNTRY[e["currency"]]) for e in events]
+    return ", ".join(dict.fromkeys(names))
+
+
 def build_html(monday: date, events: list[dict]) -> str:
     friday = monday + timedelta(days=4)
-    esc = html.escape
     rows = ""
     for n in range(5):
         day = monday + timedelta(days=n)
         rows += f"<tr class=day><td colspan=5>{day.day} {upper_tr(MONTHS[day.month])} <span>{DAYS[n]}</span></td></tr>"
         todays = [e for e in events if e["time"].astimezone(ISTANBUL).date() == day]
-        off = [e["currency"] for e in todays if not e["stars"]]
+        off = [e for e in todays if not e["stars"]]
         todays = [e for e in todays if e["stars"]]
         if off:
-            rows += f"<tr><td colspan=5 class=none>Resmî tatil: {', '.join(dict.fromkeys(off))}</td></tr>"
+            rows += f"<tr><td colspan=5 class=none>Resmî tatil: {holiday_names(off)}</td></tr>"
         if not todays and not off:
             rows += "<tr><td colspan=5 class=none>Öne çıkan veri yok</td></tr>"
         for e in todays:
-            star = " <i>★</i>" if e["stars"] >= 3 else ""
-            rows += (f"<tr class={'imp' if star else 'std'}><td><b>{e['time'].astimezone(ISTANBUL):%H:%M}</b></td>"
-                     f"<td><b>{esc(e['currency'])}</b></td><td class=n>{esc(e['title'])}{star}</td>"
-                     f"<td class=c><b>{esc(e['forecast']) or '—'}</b></td><td class='c g'>{esc(e['previous']) or '—'}</td></tr>")
+            rows += event_row(e, e["stars"] >= 3)
     year = str(monday.year) if monday.year == friday.year else f"{monday.year}–{friday.year}"
     if monday.month == friday.month:
         span = f"<b>{monday.day}–{friday.day}</b><span>{upper_tr(MONTHS[friday.month])}</span>"
     else:
         span = (f"<b>{monday.day}</b><span>{upper_tr(MONTHS[monday.month])}</span><b>–</b>"
                 f"<b>{friday.day}</b><span>{upper_tr(MONTHS[friday.month])}</span>")
+    return page_html("Haftalık Veri Takvimi", span, year, rows, "<i>★</i>&nbsp; Önemli veri &nbsp;·&nbsp; Saatler TSİ’dir")
+
+
+def build_day_html(day: date, events: list[dict]) -> str:
+    """Sabah 08:00'deki günlük önemli veriler tablosu."""
+    rows = "".join(event_row(e, False) for e in sorted(events, key=lambda e: e["time"]))
+    span = f"<b>{day.day}</b><span>{upper_tr(MONTHS[day.month])}</span>"
+    name = (DAYS + ["CUMARTESİ", "PAZAR"])[day.weekday()]
+    return page_html("Günün Önemli Verileri", span, name, rows, "Saatler TSİ’dir")
+
+
+def page_html(title: str, span: str, right: str, rows: str, note: str) -> str:
     assets = (BASE_DIR / "assets").resolve().as_uri()
     fonts = "".join(f"@font-face{{font-family:Inter;font-weight:{w};src:url({assets}/Inter-{f}.otf)}}"
                     for w, f in ((500, "Medium"), (600, "SemiBold"), (700, "Bold"), (800, "ExtraBold")))
@@ -199,10 +220,10 @@ td{{padding:12px 18px;border-bottom:2px solid #e8eaee}}.n{{font-weight:600}}.c{{
 .day td{{background:#eceef2;font-weight:700;font-size:21px;letter-spacing:1.5px;border:0}}.day span{{color:#8a6820;margin-left:10px}}
 .none{{color:#4b5361}}.imp td{{background:#f5e9d0}}td i,.note i{{font-style:normal;color:#a97f22;font-size:27px}}
 .note{{font-size:22px;margin:26px 0 0}}.f{{background:#b8923f;text-align:center;font-weight:700;font-size:36px;padding:26px}}</style>
-<div class=p><div class=h><img src="{assets}/logo.png"><div><div class=k>FX &amp; EKONOMİ</div><div class=l></div><h1>Haftalık Veri Takvimi</h1></div></div>
-<div class=d>{span}<em>{year}</em></div>
+<div class=p><div class=h><img src="{assets}/logo.png"><div><div class=k>FX &amp; EKONOMİ</div><div class=l></div><h1>{title}</h1></div></div>
+<div class=d>{span}<em>{right}</em></div>
 <table><tr><th>Saat<th>Para<th>Veri<th class=c>Beklenti<th class=c>Önceki</tr>{rows}</table>
-<p class=note><i>★</i>&nbsp; Önemli veri &nbsp;·&nbsp; Saatler TSİ’dir</p></div><div class=f>Hacim Bizimle Güzeldir 💫</div></html>"""
+<p class=note>{note}</p></div><div class=f>Hacim Bizimle Güzeldir 💫</div></html>"""
 
 
 def render(page: str) -> bytes:
@@ -277,7 +298,7 @@ def main() -> None:
     monday = today - timedelta(days=today.weekday())
     state = load_state(STATE)
     ready = BASE_DIR / "weekly" / f"{monday}.png"
-    if ready.exists():
+    if ready.exists() and state.get("week", "") <= str(monday):   # sonraki hafta gittiyse eskiyi yollama
         share(monday, ready.read_bytes(), state)
 
     if now.weekday() != 6 or now.hour < 20:     # otomatik tablo: yalnız pazar akşamı
@@ -295,8 +316,6 @@ def main() -> None:
     events = load_rows(state, monday)
     if not events:
         events = choose(fetch_week(monday))
-        if not events and now.hour >= 22:
-            events = choose(fetch_week_backup(monday))
         if events:
             state["next"] = {"week": str(monday), "rows": [{**e, "time": e["time"].isoformat()} for e in events]}
             save_state(STATE, state)
