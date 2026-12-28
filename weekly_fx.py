@@ -180,9 +180,11 @@ def build_html(monday: date, events: list[dict]) -> str:
         todays = [e for e in events if e["time"].astimezone(ISTANBUL).date() == day]
         off = [e for e in todays if not e["stars"]]
         todays = [e for e in todays if e["stars"]]
-        if off:
-            rows += f"<tr><td colspan=5 class=none>Resmî tatil: {holiday_names(off)}</td></tr>"
-        if not todays and not off:
+        if (day.month, day.day) == (1, 1):    # yılbaşı: her yer kapalı, ülke saymaya gerek yok
+            rows += "<tr><td colspan=5 class=n>Resmi tatil</td></tr>"
+        elif off:
+            rows += f"<tr><td colspan=5 class=none>Resmi tatil: {holiday_names(off)}</td></tr>"
+        if not todays and not off and (day.month, day.day) != (1, 1):
             rows += "<tr><td colspan=5 class=none>Öne çıkan veri yok</td></tr>"
         for e in todays:
             rows += event_row(e, e["stars"] >= 3)
