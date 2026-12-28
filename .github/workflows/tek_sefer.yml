@@ -1,0 +1,30 @@
+name: Kanal taraması
+on:
+  push:
+    branches: [claude/haftalik-takvim]
+    paths: [.github/workflows/tek_sefer.yml]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'P'
+          import urllib.request,re,html
+          from urllib.parse import urljoin
+          UA={"User-Agent":"Mozilla/5.0 (compatible; kap-bot)"}
+          def get(u):
+              r=urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=20);return r.status,r.read().decode("utf-8","replace")
+          c=lambda t,x:html.unescape(re.sub(r"<!\[CDATA\[|\]\]>|\s+"," ",(re.search(rf"<{t}[^>]*>(.*?)</{t}>",x,re.S) or ["",""])[1])).strip()
+          S={"CNBC-e":["https://www.cnbce.com/","https://www.cnbce.com/rss"],"Ekonomim":["https://www.ekonomim.com/","https://www.ekonomim.com/rss"],"Ekoturk":["https://www.ekoturk.com/","https://www.ekoturk.com/rss"],"A Para":["https://www.apara.com.tr/","https://www.apara.com.tr/rss/anasayfa.xml"],"Paraanaliz":["https://www.paraanaliz.com/","https://www.paraanaliz.com/feed/"],"Finans Gundem":["https://www.finansgundem.com/","https://www.finansgundem.com/rss"],"Borsa Gundem":["https://www.borsagundem.com.tr/","https://www.borsagundem.com.tr/rss"],"Foreks":["https://www.foreks.com/","https://www.foreks.com/rss"],"Ekonomist":["https://www.ekonomist.com.tr/","https://www.ekonomist.com.tr/rss"],"Haberturk":["https://www.haberturk.com/rss/ekonomi.xml"]}
+          for n,us in S.items():
+              done=False;home=us[0];links=[]
+              for u in us:
+                  try:
+                      st,b=get(u)
+                      if u==home: links=[urljoin(u,x) for x in re.findall(r'<link[^>]+type="application/(?:rss|atom)\+xml"[^>]+href="([^"]+)"',b)][:3]; us+= [l for l in links if l not in us]; t=re.findall(r'href="([^"]*(?:kullanim|yasal|kunye)[^"]*)"',b,re.I); print("SONUC",n,st,"kosul:",sorted(set(t))[:4])
+                      it=re.findall(r"<(?:entry|item)[ >].*?</(?:entry|item)>",b,re.S)
+                      if it and not done:
+                          done=True;print("SONUC",n,"AKIS",u,len(it))
+                          for x in it[:9]: print("SONUC   ",(c("published",x) or c("pubDate",x))[:26],"|",c("title",x)[:120])
+                  except Exception as e: print("SONUC",n,u,"HATA",str(e)[:60])
+          P
