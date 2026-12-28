@@ -2,8 +2,9 @@ name: Haftalık tablo önizleme
 on:
   push:
     branches: [claude/haftalik-takvim]
+    paths: [weekly_fx.py]
 permissions:
-  contents: read
+  contents: write
 jobs:
   preview:
     runs-on: ubuntu-latest
@@ -14,10 +15,11 @@ jobs:
           python - <<'P'
           from datetime import date
           import weekly_fx as w
-          for name, monday in (("bu", date(2026,12,28)), ("gelecek", date(2027,1,4))):
-              ev = w.choose(w.fetch_week(monday, True))
+          for name, monday in (("bu", date(2026,12,28)),):
+              ev = w.choose(w.fetch_week(monday))
               for e in ev: print(name, e["time"], e["currency"], e["stars"], e["title"], "|", e["forecast"], "|", e["previous"])
               open(f"onizleme_{name}.png","wb").write(w.render(w.build_html(monday, ev)))
           P
-      - uses: actions/upload-artifact@v4
-        with: {name: onizleme, path: "onizleme_*.png"}
+      - run: |
+          git config user.name kap-bot; git config user.email kap-bot@users.noreply.github.com
+          git add onizleme_*.png && git commit -qm "önizleme" && git push -q

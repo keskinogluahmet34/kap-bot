@@ -1,8 +1,8 @@
 """Haftalık veri takvimi görselini FX konularına haftada bir kez gönderir.
 
 Her pazar 21:00'den (TSİ) sonra gelecek haftanın tablosunu kendisi hazırlar:
-Investing.com'un 3 yıldızlı verileri ★ ile işaretlenir, yer kalırsa 2 yıldızlılar eklenir.
-Investing 21:20'ye kadar açılmazsa TradingView takvimi kullanılır.
+Forex Factory'nin kırmızı verileri ve haftalık işsizlik başvuruları ★ ile işaretlenir,
+yer kalırsa orta etkililer eklenir. Türkiye verileri TradingView'den gelir.
 weekly/<pazartesi tarihi>.png elle konmuşsa o hafta için hazır görsel gönderilir.
 Gönderilenler state_weekly.json içinde tutulur (grup numaraları yazılmaz).
 """
@@ -10,6 +10,7 @@ Gönderilenler state_weekly.json içinde tutulur (grup numaraları yazılmaz).
 from __future__ import annotations
 
 import html
+import re
 import subprocess
 import sys
 import tempfile
@@ -33,38 +34,104 @@ def upper_tr(text: str) -> str:
     return text.replace("i", "İ").replace("ı", "I").upper()
 
 
-def fetch_week(monday: date, allow_fallback: bool) -> list[dict]:
-    """Haftanın verileri. Investing okunamazsa boş liste döner (sonraki tur yeniden dener)."""
-    from fx_bot import fetch_investing, fetch_tradingview
+TITLES = {
+    "Non-Farm Employment Change": "Tarım Dışı İstihdam", "Unemployment Rate": "İşsizlik Oranı",
+    "Average Hourly Earnings m/m": "Ortalama Saatlik Kazançlar (aylık)", "ADP Non-Farm Employment Change": "ADP Özel Sektör İstihdamı",
+    "Unemployment Claims": "Haftalık İşsizlik Başvuruları", "JOLTS Job Openings": "JOLTS Açık İş Sayısı",
+    "Employment Change": "İstihdam Değişimi", "Claimant Count Change": "İşsizlik Maaşı Başvuru Değişimi",
+    "CPI m/m": "TÜFE (aylık)", "CPI y/y": "TÜFE (yıllık)", "Core CPI m/m": "Çekirdek TÜFE (aylık)", "Core CPI y/y": "Çekirdek TÜFE (yıllık)",
+    "CPI Flash Estimate y/y": "Öncü TÜFE (yıllık)", "Core CPI Flash Estimate y/y": "Öncü Çekirdek TÜFE (yıllık)",
+    "German Prelim CPI m/m": "Almanya Öncü TÜFE (aylık)", "Trimmed Mean CPI q/q": "Kırpılmış Ortalama TÜFE (çeyreklik)", "CPI q/q": "TÜFE (çeyreklik)",
+    "Median CPI y/y": "Medyan TÜFE (yıllık)", "Trimmed CPI y/y": "Kırpılmış TÜFE (yıllık)", "Tokyo Core CPI y/y": "Tokyo Çekirdek TÜFE (yıllık)",
+    "PPI m/m": "ÜFE (aylık)", "Core PPI m/m": "Çekirdek ÜFE (aylık)", "Core PCE Price Index m/m": "Çekirdek PCE Fiyat Endeksi (aylık)",
+    "GDP m/m": "GSYİH (aylık)", "GDP q/q": "GSYİH (çeyreklik)", "Advance GDP q/q": "Öncü GSYİH (çeyreklik)", "Prelim GDP q/q": "GSYİH 2. Tahmin (çeyreklik)",
+    "Final GDP q/q": "Nihai GSYİH (çeyreklik)", "Retail Sales m/m": "Perakende Satışlar (aylık)", "Core Retail Sales m/m": "Çekirdek Perakende Satışlar (aylık)",
+    "ISM Manufacturing PMI": "ISM İmalat PMI", "ISM Services PMI": "ISM Hizmet PMI", "ISM Manufacturing Prices": "ISM İmalat Fiyatları",
+    "Flash Manufacturing PMI": "Öncü İmalat PMI", "Flash Services PMI": "Öncü Hizmet PMI", "Final Manufacturing PMI": "Nihai İmalat PMI", "Final Services PMI": "Nihai Hizmet PMI",
+    "Manufacturing PMI": "İmalat PMI", "Non-Manufacturing PMI": "Hizmet PMI", "Chicago PMI": "Chicago PMI", "Ivey PMI": "Ivey PMI",
+    "CB Consumer Confidence": "CB Tüketici Güveni", "Prelim UoM Consumer Sentiment": "Michigan Tüketici Güveni (öncü)", "Revised UoM Consumer Sentiment": "Michigan Tüketici Güveni (nihai)",
+    "Prelim UoM Inflation Expectations": "Michigan Enflasyon Beklentisi (öncü)", "Empire State Manufacturing Index": "New York Fed İmalat Endeksi",
+    "Philly Fed Manufacturing Index": "Philadelphia Fed İmalat Endeksi", "Richmond Manufacturing Index": "Richmond Fed İmalat Endeksi",
+    "Durable Goods Orders m/m": "Dayanıklı Mal Siparişleri (aylık)", "Core Durable Goods Orders m/m": "Çekirdek Dayanıklı Mal Siparişleri (aylık)",
+    "Existing Home Sales": "Mevcut Konut Satışları", "New Home Sales": "Yeni Konut Satışları", "Pending Home Sales m/m": "Bekleyen Konut Satışları (aylık)",
+    "Building Permits": "İnşaat İzinleri", "S&P/CS Composite-20 HPI y/y": "Case-Shiller Konut Fiyat Endeksi (yıllık)",
+    "Goods Trade Balance": "Mal Ticaret Dengesi", "Trade Balance": "Dış Ticaret Dengesi", "Prelim Wholesale Inventories m/m": "Toptan Stoklar (aylık, öncü)",
+    "Crude Oil Inventories": "Ham Petrol Stokları", "Natural Gas Storage": "Doğal Gaz Stokları", "Industrial Production m/m": "Sanayi Üretimi (aylık)",
+    "Federal Funds Rate": "Fed Faiz Kararı", "FOMC Statement": "FOMC Açıklaması", "FOMC Press Conference": "FOMC Basın Toplantısı",
+    "FOMC Economic Projections": "FOMC Ekonomik Projeksiyonları", "FOMC Meeting Minutes": "FOMC Toplantı Tutanakları",
+    "Main Refinancing Rate": "ECB Faiz Kararı", "ECB Press Conference": "ECB Basın Toplantısı", "Monetary Policy Statement": "Para Politikası Açıklaması",
+    "Official Bank Rate": "BoE Faiz Kararı", "MPC Official Bank Rate Votes": "BoE Faiz Oylaması", "Monetary Policy Summary": "BoE Para Politikası Özeti",
+    "BOJ Policy Rate": "BoJ Faiz Kararı", "BOJ Press Conference": "BoJ Basın Toplantısı", "BOJ Outlook Report": "BoJ Görünüm Raporu", "BOJ Summary of Opinions": "BoJ Görüş Özeti",
+    "SNB Policy Rate": "SNB Faiz Kararı", "SNB Press Conference": "SNB Basın Toplantısı", "Overnight Rate": "BoC Faiz Kararı", "BOC Rate Statement": "BoC Faiz Açıklaması",
+    "Cash Rate": "RBA Faiz Kararı", "RBA Rate Statement": "RBA Faiz Açıklaması", "RBA Press Conference": "RBA Basın Toplantısı",
+    "Official Cash Rate": "RBNZ Faiz Kararı", "RBNZ Rate Statement": "RBNZ Faiz Açıklaması", "KOF Economic Barometer": "KOF Öncü Göstergesi",
+    "Inflation Rate YoY": "TÜFE (yıllık)", "Inflation Rate MoM": "TÜFE (aylık)", "TCMB Interest Rate Decision": "TCMB Faiz Kararı",
+    "Economic Confidence Index": "Ekonomik Güven Endeksi", "Balance of Trade": "Dış Ticaret Dengesi", "Consumer Confidence": "Tüketici Güven Endeksi",
+    "GDP Growth Rate YoY": "GSYİH Büyümesi (yıllık)", "Current Account": "Cari İşlemler Dengesi", "Industrial Production YoY": "Sanayi Üretimi (yıllık)",
+}
+# Forex Factory'nin "orta" saydığı ama grupta önemli kabul edilenler
+ALSO_IMPORTANT = {"Unemployment Claims"}
+
+
+def title_tr(title: str) -> str:
+    if title in TITLES:
+        return TITLES[title]
+    m = re.match(r"(.+?) Speaks$", title)
+    if m:                                     # çevirici "BOJ Gov"u bozuyor; kısaltmalara dokunma
+        name = m.group(1)
+        for en, tr in (("President", "Başkan"), ("Fed Chair", "Fed Başkanı"), ("Gov", "Başkanı"), ("FOMC Member", "FOMC Üyesi")):
+            name = re.sub(rf"\b{en}\b", tr, name)
+        return f"{name} Konuşması"
+    return to_turkish(title)
+
+
+def fetch_week(monday: date) -> list[dict]:
+    """Forex Factory'nin orta ve yüksek etkili verileri + Türkiye verileri (TradingView)."""
+    from fx_bot import FF_URL, UA, fetch_tradingview
     start = datetime(monday.year, monday.month, monday.day, tzinfo=ISTANBUL)
     end = start + timedelta(days=5)
-    now = datetime.now(ISTANBUL)
-    events = []
-    try:
-        events = fetch_investing(now, 2, start - timedelta(days=1), end)
-    except Exception as exc:
-        print(f"Investing okunamadı: {type(exc).__name__}")
-    if not events and allow_fallback:
-        events = fetch_tradingview(now, 2, start.astimezone(timezone.utc), end.astimezone(timezone.utc))
-        print("TradingView takvimi kullanıldı.")
-    seen, rows = set(), []
-    for e in events:
-        key = (e["time"], e["currency"], e["title"])
-        if e["currency"] in MAIN and start <= e["time"] < end and key not in seen:
+    r = requests.get(FF_URL, headers={"User-Agent": UA}, timeout=30)
+    if r.status_code != 200:
+        print(f"Forex Factory HTTP {r.status_code}, sonraki turda yeniden denenecek.")
+        return []
+    rows, seen = [], set()
+
+    def add(when, cur, title, stars, forecast, previous):
+        key = (when.astimezone(ISTANBUL).date(), cur, title)
+        if start <= when < end and cur in MAIN and key not in seen:
             seen.add(key)
-            rows.append(e)
-    print(f"Hafta: {len(rows)} veri, {sum(e['stars'] >= 3 for e in rows)} önemli")
+            rows.append({"time": when, "currency": cur, "title": title, "stars": stars,
+                         "forecast": forecast or "", "previous": previous or ""})
+
+    for e in sorted(r.json(), key=lambda e: e.get("date") or ""):
+        stars = {"High": 3, "Medium": 2, "Holiday": 0}.get(e.get("impact"))
+        if stars is None or not e.get("date"):
+            continue
+        title = e.get("title", "")
+        add(datetime.fromisoformat(e["date"]), e.get("country", ""), title,
+            3 if title in ALSO_IMPORTANT else stars, e.get("forecast"), e.get("previous"))
+    if not any(e["stars"] for e in rows):     # liste henüz yeni haftaya geçmemiş
+        print("Forex Factory listesi yeni haftaya geçmemiş.")
+        return []
+    try:
+        for e in fetch_tradingview(datetime.now(ISTANBUL), 2, start.astimezone(timezone.utc), end.astimezone(timezone.utc)):
+            if e["currency"] == "TRY":
+                title = re.sub(r" \([^()]*\)$", "", e["title"])
+                big = title in ("Inflation Rate YoY", "TCMB Interest Rate Decision")
+                add(e["time"], "TRY", title, 3 if big else 2, e["forecast"], e["previous"])
+    except Exception as exc:
+        print(f"Türkiye verileri okunamadı: {type(exc).__name__}")
+    print(f"Hafta: {len(rows)} kayıt, {sum(e['stars'] == 3 for e in rows)} önemli")
     return rows
 
 
 def choose(events: list[dict]) -> list[dict]:
-    top = [e for e in events if e["stars"] >= 3]
-    rest = [e for e in events if e["stars"] < 3]
-    rest.sort(key=lambda e: (MAIN.index(e["currency"]), e["time"]))
+    top = [e for e in events if e["stars"] == 3]
+    rest = sorted((e for e in events if e["stars"] == 2), key=lambda e: (MAIN.index(e["currency"]), e["time"]))
     out = top + rest[:max(0, MAX_ROWS - len(top))]
     for e in out:
-        if e.get("translate"):
-            e["title"] = to_turkish(e["title"])
+        e["title"] = title_tr(e["title"])
+    out += [e for e in events if e["stars"] == 0]
     return sorted(out, key=lambda e: (e["time"], MAIN.index(e["currency"])))
 
 
@@ -76,7 +143,11 @@ def build_html(monday: date, events: list[dict]) -> str:
         day = monday + timedelta(days=n)
         rows += f"<tr class=day><td colspan=5>{day.day} {upper_tr(MONTHS[day.month])} <span>{DAYS[n]}</span></td></tr>"
         todays = [e for e in events if e["time"].astimezone(ISTANBUL).date() == day]
-        if not todays:
+        off = [e["currency"] for e in todays if not e["stars"]]
+        todays = [e for e in todays if e["stars"]]
+        if off:
+            rows += f"<tr><td colspan=5 class=none>Resmî tatil: {', '.join(dict.fromkeys(off))}</td></tr>"
+        if not todays and not off:
             rows += "<tr><td colspan=5 class=none>Öne çıkan veri yok</td></tr>"
         for e in todays:
             star = " <i>★</i>" if e["stars"] >= 3 else ""
@@ -189,7 +260,7 @@ def main() -> None:
     if ready.exists():
         share(monday, ready.read_bytes(), state)
         return
-    events = choose(fetch_week(monday, allow_fallback=now.hour > 21 or now.minute >= 20))
+    events = choose(fetch_week(monday))
     if events:
         share(monday, render(build_html(monday, events)), state)
 
