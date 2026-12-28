@@ -1,0 +1,18 @@
+name: BloombergHT erişim denemesi
+on:
+  push:
+    branches: [claude/haftalik-takvim]
+    paths: [.github/workflows/tek_sefer.yml]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          UA="Mozilla/5.0 (compatible; kap-bot)"
+          n=0; for u in https://www.bloomberght.com/robots.txt https://www.bloomberght.com/rss https://www.bloomberght.com/rss/sondakika https://www.bloomberght.com/sondakika https://www.bloomberght.com/sitemap_news.xml; do
+            n=$((n+1)); echo "SONUC $u $(curl -sL -m 30 -A "$UA" -o ornek_$n.txt -w '%{http_code} %{content_type} %{size_download} %{url_effective}' $u)"; done
+          git config user.name kap-bot; git config user.email kap-bot@users.noreply.github.com
+          git add ornek_*.txt; git commit -qm "örnek"; git push -q
