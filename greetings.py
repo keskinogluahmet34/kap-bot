@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from common import ISTANBUL, _send, env, load_state, save_state
+import requests
+
+from common import ISTANBUL, env, load_state, save_state
 
 STATE = "state_greetings.json"
-SOHBET_THREAD = ""        # Sohbet konusunun numarası; boşken hiçbir şey gönderilmez
+SOHBET_THREAD = "14"      # Sohbet konusunun numarası; boşken hiçbir şey gönderilmez
 LATE_HOURS = 3
 
 # haftanın günü (0 = pazartesi), saat, mesaj
@@ -19,6 +21,28 @@ MESSAGES = [
     (0, 8, "Merhaba Hacim Strateji ailesi 🌸 huzurlu ve bol kazançlı bir hafta olsun ⚡"),
     (4, 18, "Sevdiklerinizle geçireceğiniz huzurlu bir haftasonu olsun 💫🧚"),
 ]
+
+
+def call(method: str, **data) -> dict:
+    url = f"https://api.telegram.org/bot{env('TELEGRAM_TOKEN', required=True)}/{method}"
+    try:
+        return requests.post(url, data=data, timeout=30).json()
+    except (requests.RequestException, ValueError) as exc:
+        return {"ok": False, "description": type(exc).__name__}
+
+
+def send(text: str, chat: str) -> str:
+    """'sent', 'wrong' (konu Sohbet değil, mesaj geri silindi) ya da 'failed' döner."""
+    r = call("sendMessage", chat_id=chat, message_thread_id=SOHBET_THREAD, text=text)
+    if not r.get("ok"):
+        print("Selamlama gönderilemedi:", r.get("description", ""))
+        return "failed"
+    topic = r["result"].get("reply_to_message", {}).get("forum_topic_created", {}).get("name", "")
+    if topic and "sohbet" not in topic.lower():
+        call("deleteMessage", chat_id=chat, message_id=r["result"]["message_id"])
+        print("Konu Sohbet değil, mesaj geri silindi.")
+        return "wrong"
+    return "sent"
 
 
 def main() -> None:
@@ -33,10 +57,11 @@ def main() -> None:
             continue
         if state.get(str(weekday)) == str(now.date()):
             continue
-        if _send(text, chat, SOHBET_THREAD):
+        result = send(text, chat)
+        if result != "failed":            # yanlış konuysa da aynı gün tekrar deneme
             state[str(weekday)] = str(now.date())
             save_state(STATE, state)
-            print("Selamlama gönderildi.")
+            print("Selamlama:", result)
 
 
 if __name__ == "__main__":
