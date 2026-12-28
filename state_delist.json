@@ -238,6 +238,8 @@
     "OKX:https://www.okx.com/help/okx-to-delist-perpetual-futures-for-flexusdt",
     "OKX:https://www.okx.com/help/okx-to-delist-perpetual-futures-for-initusdt",
     "MEXC:ST:FRONG,KNTQ,POIS,SANC",
-    "MEXC:ST:ARCS,TAG"
+    "MEXC:ST:ARCS,TAG",
+    "MEXC:ST:HARRY",
+    "MEXC:ST:RUJI"
   ]
 }
