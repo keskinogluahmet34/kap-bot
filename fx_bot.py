@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-from common import ISTANBUL, env, load_state, save_state, send_telegram, to_turkish
+from common import ISTANBUL, _send, env, extra_destinations, load_state, save_state, send_telegram, to_turkish
 
 STATE = "state_fx.json"
 MAX_PER_RUN = 40
@@ -156,12 +156,12 @@ def fetch_investing(now: datetime, min_stars: int) -> list[dict]:
 
 # ---------------------------------------------------------------- TradingView
 
-def fetch_tradingview(now: datetime, min_stars: int) -> list[dict]:
+def fetch_tradingview(now: datetime, min_stars: int, start=None, end=None) -> list[dict]:
     r = requests.get(
         "https://economic-calendar.tradingview.com/events",
         params={
-            "from": (now - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
-            "to": (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "from": (start or now - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "to": (end or now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
             "countries": TV_COUNTRIES,
         },
         headers={"Origin": "https://www.tradingview.com",
@@ -313,10 +313,15 @@ def covered_by_ff(inv_ev: dict, ff_events: list[dict]) -> bool:
 
 # ---------------------------------------------------------------- Mesajlar
 
+def turkish_title(title: str) -> str:
+    from weekly_fx import title_tr
+    return title_tr(title)
+
+
 def header(e: dict) -> str:
     stars = "🔴" if str(e.get("id", "")).startswith("ff") else "⭐" * e["stars"]
     where = f" · {html.escape(e['where'])}" if e["where"] else ""
-    title = to_turkish(e["title"]) if e.get("translate") else e["title"]
+    title = turkish_title(e["title"]) if e.get("translate") else e["title"]
     return f"{e['flag']} <b>{html.escape(title)}</b>\n{stars}{where}"
 
 
@@ -353,7 +358,7 @@ def digest_message(events: list[dict], day) -> str:
         lines.append("Bugün önemli veri yok.")
     for e in events:
         t = e["time"].astimezone(ISTANBUL).strftime("%H:%M")
-        title = to_turkish(e["title"]) if e.get("translate") else e["title"]
+        title = turkish_title(e["title"]) if e.get("translate") else e["title"]
         extra = " · ".join(x for x in (
             f"Beklenti: {e['forecast']}" if e["forecast"] else "",
             f"Önceki: {e['previous']}" if e["previous"] else "",
@@ -363,6 +368,28 @@ def digest_message(events: list[dict], day) -> str:
         if extra:
             lines.append(f"      {extra}")
     return "\n".join(lines)
+
+
+def send_digest(events: list[dict], day, thread_id: str) -> bool:
+    """Günlük listeyi tablo görseli olarak gönderir; görsel olmazsa aynı listeyi yazıyla gönderir."""
+    text = digest_message(events, day)
+    try:
+        from weekly_fx import build_day_html, render, send_photo
+        png = render(build_day_html(day, [
+            {**e, "title": turkish_title(e["title"]) if e.get("translate") else e["title"]} for e in events]))
+    except Exception as exc:
+        print(f"Tablo çizilemedi, yazıyla gönderiliyor: {type(exc).__name__}")
+        return send_telegram(text, thread_id)
+    caption = f"📅 <b>Günün Önemli Verileri</b> · {day:%d.%m.%Y}"
+
+    def one(chat: str, thread: str) -> bool:
+        return send_photo(png, caption, chat, thread) or _send(text, chat, thread)
+
+    ok = one(env("CHAT_ID", required=True), thread_id)
+    if ok:
+        for chat, thread in extra_destinations():
+            one(chat, thread)
+    return ok
 
 
 def send_daily_digest(events: list[dict], now: datetime, state: dict, thread_id: str) -> None:
@@ -376,7 +403,7 @@ def send_daily_digest(events: list[dict], now: datetime, state: dict, thread_id:
     if not todays:                               # önemli veri yoksa mesaj atma
         state["digest_date"] = str(today)
         return
-    if send_telegram(digest_message(todays, today), thread_id):
+    if send_digest(todays, today, thread_id):
         state["digest_date"] = str(today)
         print(f"Günlük liste gönderildi ({len(todays)} veri).")
 
