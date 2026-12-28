@@ -1,5 +1,5 @@
 {
-  "last_index": 1718199,
+  "last_index": 1718208,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -164,6 +164,12 @@
       "code": "RYSAS",
       "index": 1718189,
       "text": "RYGYO Pay Alım Bildirimi "
+    },
+    {
+      "kind": "rating",
+      "code": "TUPRS",
+      "index": 1718208,
+      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
     }
   ],
   "digest_date": "2026-12-27"
