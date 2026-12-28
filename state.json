@@ -1,5 +1,5 @@
 {
-  "last_index": 1717531,
+  "last_index": 1717549,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -116,6 +116,19 @@
     ]
   },
   "fin_queue": [],
-  "digest": [],
+  "digest": [
+    {
+      "kind": "insider",
+      "code": "MGROS",
+      "index": 1717538,
+      "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "insider",
+      "code": "THYAO",
+      "index": 1717539,
+      "text": "Pay Alım Satım Bildirimi"
+    }
+  ],
   "digest_date": "2026-12-27"
 }
