@@ -1,5 +1,5 @@
 {
-  "last_index": 1717846,
+  "last_index": 1717859,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -140,6 +140,12 @@
       "code": "TABGD",
       "index": 1717837,
       "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
+    },
+    {
+      "kind": "rating",
+      "code": "TABGD",
+      "index": 1717851,
+      "text": "JCR Kredi Derecelendirme Notu"
     }
   ],
   "digest_date": "2026-12-27"
