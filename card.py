@@ -48,7 +48,8 @@ table{{width:100%;border-collapse:collapse;margin-top:22px;font-size:29px}}th{{b
 td{{padding:15px 18px;border-bottom:2px solid #e8eaee;line-height:1.35;vertical-align:top;overflow-wrap:anywhere}}.b{{font-weight:700;white-space:nowrap}}
 .s{{background:#f5e9d0;font-weight:700;font-size:28px;padding:14px 18px;margin-top:24px}}.s+table{{margin-top:0}}
 .up{{color:#17713f;font-weight:700}}.down{{color:#b3261e;font-weight:700}}.big{{font-size:38px;font-weight:800}}
-.head{{font-size:42px;line-height:1.3;font-weight:700;margin:30px 0 6px}}.sub{{font-size:27px;color:#4b5361;margin:12px 0 0}}
+.head{{font-size:42px;line-height:1.3;font-weight:700;margin:30px 0 6px}}.star{{background:#f5e9d0;padding:14px 18px;margin:26px 0 0}}.star i{{font-style:normal;color:#a97f22}}.star+table{{margin-top:0}}
+.sub{{font-size:27px;color:#4b5361;margin:12px 0 0}}
 .note{{font-size:22px;color:#4b5361;margin:22px 0 0}}.f{{background:#0e151d;color:#d9ae55;text-align:center;font-weight:700;font-size:32px;padding:20px}}.thin{{padding:9px}}</style>
 <div class=p><div class=top><div class=h>{logo}<div><div class=k>{esc(kicker)}</div><div class=l></div><h1>{esc(title)}</h1></div></div>
 <div class=d><b>{esc(big)}</b><span>{esc(right)}</span></div></div>{body}{f'<p class=note>{esc(note)}</p>' if note else ''}</div>{foot}</html>"""

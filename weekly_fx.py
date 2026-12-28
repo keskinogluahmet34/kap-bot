@@ -197,10 +197,10 @@ def build_html(monday: date, events: list[dict]) -> str:
 
 def build_day_html(day: date, events: list[dict]) -> str:
     """Sabah 08:00'deki günlük önemli veriler tablosu."""
-    rows = "".join(event_row(e, False) for e in sorted(events, key=lambda e: e["time"]))
+    rows = "".join(event_row(e, True) for e in sorted(events, key=lambda e: e["time"]))
     span = f"<b>{day.day}</b><span>{upper_tr(MONTHS[day.month])}</span>"
     name = (DAYS + ["CUMARTESİ", "PAZAR"])[day.weekday()]
-    return page_html("Günün Önemli Verileri", span, name, rows, "Saatler TSİ’dir")
+    return page_html("Günün Önemli Verileri", span, name, rows, "<i>★</i>&nbsp; Önemli veri &nbsp;·&nbsp; Saatler TSİ’dir")
 
 
 def page_html(title: str, span: str, right: str, rows: str, note: str) -> str:

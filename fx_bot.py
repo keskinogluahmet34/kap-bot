@@ -358,7 +358,7 @@ def send_reminder(e: dict, thread_id: str) -> bool:
     import card
     when = e["time"].astimezone(ISTANBUL)
     title = fx_title(e)
-    body = (f"<p class=head>{card.esc(title)}</p>" + card.table(["Beklenti", "Önceki"], [
+    body = (f"<p class='head star'>{card.esc(title)} <i>★</i></p>" + card.table(["Beklenti", "Önceki"], [
         [f"<span class=big>{card.esc(e['forecast']) or '—'}</span>", f"<span class=big>{card.esc(e['previous']) or '—'}</span>"]]))
     page = card.page("FX · HATIRLATMA", "Yaklaşan Veri", e["currency"], f"{when:%d.%m.%Y} · {when:%H:%M} TSİ", body)
     caption = f"⏰ <b>{when:%H:%M}</b> {e['flag']} <b>{html.escape(e['currency'])}</b> {html.escape(title)}"
@@ -371,7 +371,7 @@ def send_result(e: dict, thread_id: str) -> bool:
     title = fx_title(e)
     verdict = VERDICTS.get(e["verdict"], "")
     css = {"better": "up", "worse": "down"}.get(e["verdict"], "")
-    body = (f"<p class=head>{card.esc(title)}</p>" + card.table(["Açıklanan", "Beklenti", "Önceki"], [
+    body = (f"<p class='head star'>{card.esc(title)} <i>★</i></p>" + card.table(["Açıklanan", "Beklenti", "Önceki"], [
         [f"<span class='big {css}'>{card.esc(e['actual'])}</span>", f"<span class=big>{card.esc(e['forecast']) or '—'}</span>",
          f"<span class=big>{card.esc(e['previous']) or '—'}</span>"]]))
     if verdict:
