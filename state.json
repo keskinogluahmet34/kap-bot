@@ -1,5 +1,5 @@
 {
-  "last_index": 1717835,
+  "last_index": 1717846,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -134,6 +134,12 @@
       "code": "AKSA",
       "index": 1717761,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "rating",
+      "code": "TABGD",
+      "index": 1717837,
+      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
     }
   ],
   "digest_date": "2026-12-27"
