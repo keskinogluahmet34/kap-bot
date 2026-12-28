@@ -188,43 +188,41 @@ def build_html(monday: date, events: list[dict]) -> str:
             rows += event_row(e, e["stars"] >= 3)
     year = str(monday.year) if monday.year == friday.year else f"{monday.year}–{friday.year}"
     if monday.month == friday.month:
-        span = f"<b>{monday.day}–{friday.day}</b><span>{upper_tr(MONTHS[friday.month])}</span>"
+        span = f"{monday.day} – {friday.day} {upper_tr(MONTHS[friday.month])}"
     else:
-        span = (f"<b>{monday.day}</b><span>{upper_tr(MONTHS[monday.month])}</span><b>–</b>"
-                f"<b>{friday.day}</b><span>{upper_tr(MONTHS[friday.month])}</span>")
+        span = f"{monday.day} {upper_tr(MONTHS[monday.month])} – {friday.day} {upper_tr(MONTHS[friday.month])}"
     return page_html("Haftalık Veri Takvimi", span, year, rows, "<i>★</i>&nbsp; Önemli veri &nbsp;·&nbsp; Saatler TSİ’dir")
 
 
 def build_day_html(day: date, events: list[dict]) -> str:
     """Sabah 08:00'deki günlük önemli veriler tablosu."""
     rows = "".join(event_row(e, True) for e in sorted(events, key=lambda e: e["time"]))
-    span = f"<b>{day.day}</b><span>{upper_tr(MONTHS[day.month])}</span>"
+    span = f"{day.day} {upper_tr(MONTHS[day.month])} {day.year}"
     name = (DAYS + ["CUMARTESİ", "PAZAR"])[day.weekday()]
     return page_html("Günün Önemli Verileri", span, name, rows, "<i>★</i>&nbsp; Önemli veri &nbsp;·&nbsp; Saatler TSİ’dir")
 
 
 def page_html(title: str, span: str, right: str, rows: str, note: str) -> str:
+    from card import DISCLAIMER
     assets = (BASE_DIR / "assets").resolve().as_uri()
     fonts = "".join(f"@font-face{{font-family:Inter;font-weight:{w};src:url({assets}/Inter-{f}.otf)}}"
                     for w, f in ((500, "Medium"), (600, "SemiBold"), (700, "Bold"), (800, "ExtraBold")))
     return f"""<!doctype html><html lang=tr><meta charset=utf-8><style>{fonts}
 *{{box-sizing:border-box}}body{{margin:0;width:1080px;font-family:Inter,sans-serif;font-weight:500;color:#0b111c;background:#fff}}
 .p{{padding:44px 52px 40px}}.h{{display:flex;align-items:center;gap:48px}}.h img{{width:340px;mix-blend-mode:lighten}}
-.top{{background:#0e151d;color:#fff;margin:-44px -52px 0;padding:34px 52px 0}}
+.top{{background:#0e151d;color:#fff;margin:-44px -52px 0;padding:36px 52px 36px;border-bottom:4px solid #b8923f}}
 .k{{font-size:19px;letter-spacing:3px;font-weight:600}}.l{{width:60px;height:4px;background:#b8923f;margin:16px 0}}
 h1{{font-size:56px;font-weight:700;margin:0;letter-spacing:-1.5px}}
-.d{{color:#fff;margin-top:22px;border-top:2px solid #b8923f;padding:20px 0 26px;display:flex;align-items:baseline;gap:22px;font-weight:700}}
-.d b{{font-size:84px;line-height:1.05;color:#b8923f;font-weight:800}}.d span{{font-size:38px;letter-spacing:5px}}
-.d em{{margin-left:auto;font-style:normal;color:#c9a04a;font-size:26px;letter-spacing:2px}}
+.d{{color:#d9ae55;margin-top:22px;font-weight:800;font-size:42px;line-height:1.2;letter-spacing:.5px}}
+.d em{{display:block;font-style:normal;color:#fff;font-size:26px;font-weight:600;letter-spacing:2px;margin-top:6px}}
 table{{width:100%;border-collapse:collapse;margin-top:30px;font-size:24px}}th{{background:#0b111c;color:#fff;text-align:left;padding:18px;font-size:21px}}
 td{{padding:12px 18px;border-bottom:2px solid #e8eaee}}.n{{font-weight:600}}.c{{text-align:center;white-space:nowrap}}.g{{color:#4b5361}}
 .day td{{background:#eceef2;font-weight:700;font-size:21px;letter-spacing:1.5px;border:0}}.day span{{color:#8a6820;margin-left:10px}}
 .none{{color:#4b5361}}.imp td{{background:#f5e9d0}}td i,.note i{{font-style:normal;color:#a97f22;font-size:27px}}
-.note{{font-size:22px;margin:26px 0 0}}.f{{background:#0e151d;color:#d9ae55;text-align:center;font-weight:700;font-size:36px;padding:26px}}</style>
-<div class=p><div class=top><div class=h><img src="{assets}/logo.png"><div><div class=k>FX &amp; EKONOMİ</div><div class=l></div><h1>{title}</h1></div></div>
-<div class=d>{span}<em>{right}</em></div></div>
+.note{{font-size:22px;margin:26px 0 0}}.f{{background:#0e151d;color:#d9ae55;text-align:center;font-weight:700;font-size:36px;padding:26px}}.f small{{display:block;color:#c3c8d0;font-size:27px;font-weight:500;margin-top:8px}}</style>
+<div class=p><div class=top><div class=h><img src="{assets}/logo.png"><div><div class=k>FX &amp; EKONOMİ</div><div class=l></div><h1>{title}</h1><div class=d>{span}<em>{right}</em></div></div></div></div>
 <table><tr><th>Saat<th>Para<th>Veri<th class=c>Beklenti<th class=c>Önceki</tr>{rows}</table>
-<p class=note>{note}</p></div><div class=f>Hacim Bizimle Güzeldir 💫</div></html>"""
+<p class=note>{note}</p></div><div class=f>Hacim Bizimle Güzeldir 💫<small>{DISCLAIMER}</small></div></html>"""
 
 
 def render(page: str) -> bytes:
