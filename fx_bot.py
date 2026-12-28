@@ -65,7 +65,7 @@ INV_DATE_RE = re.compile(r"(\d{1,2})\s+([A-Za-zçğıöşüÇĞİÖŞÜ]+)\s+(\d
 INV_TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
 
 
-def fetch_investing(now: datetime, min_stars: int) -> list[dict]:
+def fetch_investing(now: datetime, min_stars: int, start=None, end=None) -> list[dict]:
     """Investing.com ekonomik takviminden min_stars ve üzeri yıldızlı olaylar.
 
     Saatler GMT (timeZone=55) istenir, böylece doğrudan UTC kabul edilir.
@@ -74,8 +74,8 @@ def fetch_investing(now: datetime, min_stars: int) -> list[dict]:
     from bs4 import BeautifulSoup  # yalnızca burada gerekli
 
     data = [
-        ("dateFrom", (now - timedelta(days=1)).strftime("%Y-%m-%d")),
-        ("dateTo", (now + timedelta(days=1)).strftime("%Y-%m-%d")),
+        ("dateFrom", (start or now - timedelta(days=1)).strftime("%Y-%m-%d")),
+        ("dateTo", (end or now + timedelta(days=1)).strftime("%Y-%m-%d")),
         ("timeZone", "55"),  # GMT → UTC
         ("timeFilter", "timeOnly"),
         ("currentTab", "custom"),
@@ -156,12 +156,12 @@ def fetch_investing(now: datetime, min_stars: int) -> list[dict]:
 
 # ---------------------------------------------------------------- TradingView
 
-def fetch_tradingview(now: datetime, min_stars: int) -> list[dict]:
+def fetch_tradingview(now: datetime, min_stars: int, start=None, end=None) -> list[dict]:
     r = requests.get(
         "https://economic-calendar.tradingview.com/events",
         params={
-            "from": (now - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
-            "to": (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "from": (start or now - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "to": (end or now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
             "countries": TV_COUNTRIES,
         },
         headers={"Origin": "https://www.tradingview.com",

@@ -1,0 +1,23 @@
+name: Haftalık tablo önizleme
+on:
+  push:
+    branches: [claude/haftalik-takvim]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests beautifulsoup4
+      - run: |
+          python - <<'P'
+          from datetime import date
+          import weekly_fx as w
+          for name, monday in (("bu", date(2026,12,28)), ("gelecek", date(2027,1,4))):
+              ev = w.choose(w.fetch_week(monday, True))
+              for e in ev: print(name, e["time"], e["currency"], e["stars"], e["title"], "|", e["forecast"], "|", e["previous"])
+              open(f"onizleme_{name}.png","wb").write(w.render(w.build_html(monday, ev)))
+          P
+      - uses: actions/upload-artifact@v4
+        with: {name: onizleme, path: "onizleme_*.png"}
