@@ -15,7 +15,8 @@ from datetime import datetime, timezone
 
 import requests
 
-from common import ISTANBUL, env, load_state, save_state, send_telegram, to_turkish
+import card
+from common import ISTANBUL, env, load_state, save_state, to_turkish
 
 STATE = "state_delist.json"
 KEEP_SEEN = 1000
@@ -171,6 +172,23 @@ def format_item(exchange: str, item: dict) -> str:
     return "\n".join(lines)
 
 
+def delist_card(exchange: str, item: dict) -> tuple[str, str, str]:
+    """(görsel, alt yazı, yazılı yedek)"""
+    original = item["title"].strip()
+    title = original if item.get("tr") else to_turkish(original)
+    when = ""
+    if item.get("time"):
+        when = datetime.fromtimestamp(int(item["time"]) / 1000, timezone.utc).astimezone(ISTANBUL).strftime("%d.%m.%Y %H:%M")
+    body = f"<p class=head>{card.esc(title)}</p>"
+    if title != original:
+        body += f"<p class=sub>{card.esc(original)}</p>"
+    page = card.page("DELIST", "Delist Duyurusu", exchange, when, body, brand=False)
+    caption = f"⚠️ <b>{html.escape(exchange)} delist</b> · {html.escape(title[:700])}"
+    if item.get("url"):
+        caption += f'\n<a href="{html.escape(item["url"], quote=True)}">Duyuruyu aç</a>'
+    return page, caption, format_item(exchange, item)
+
+
 def main() -> None:
     thread_id = env("DELIST_THREAD_ID")
     if not thread_id:
@@ -208,7 +226,7 @@ def main() -> None:
             legacy = item["id"] if exchange == "Binance" else None
             if key in seen_set or (legacy and legacy in seen_set):
                 continue
-            if not send_telegram(format_item(exchange, item), thread_id):
+            if not card.send_card(*delist_card(exchange, item), thread_id):
                 break
             seen.append(key)
             seen_set.add(key)

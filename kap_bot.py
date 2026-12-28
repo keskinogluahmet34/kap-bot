@@ -41,7 +41,8 @@ from xml.etree import ElementTree as ET
 
 import requests
 
-from common import ISTANBUL, env, load_state, save_state, send_telegram
+import card
+from common import ISTANBUL, env, load_state, save_state
 
 STATE = "state.json"
 KAP = "https://www.kap.org.tr"
@@ -454,6 +455,74 @@ DIGEST_TITLES = {"insider": "👤 Ortak / yönetici alım satımları", "invest"
                  "debt": "💵 Borçlanma ihraçları"}
 
 
+def instant_card(code: str, items: list[tuple[dict, str, str]]) -> tuple[str, str]:
+    """Anlık KAP haberinin görseli ve altındaki kısa yazı."""
+    body = ""
+    for row, label, extra in items:
+        rows = []
+        if row.get("modifyStatus") or "düzeltme" in low(row.get("summary")):
+            rows.append(["Tür", "Düzeltme / ek"])
+        if row.get("subject"):
+            rows.append(["Konu", esc(row["subject"])])
+        if row.get("summary"):
+            rows.append(["Özet", esc(str(row["summary"])[:500])])
+        if extra:
+            rows.append(["Tutar", re.sub(r"^💡 Tutar: ", "", extra)])
+        rows.append(["Saat", esc((row.get("publishDate") or "")[-8:-3])])
+        body += card.section(label) + card.table([], rows)
+    links = " · ".join(f'<a href="{link(r["disclosureIndex"])}">KAP\'ta aç</a>' for r, _, _ in items[:8])
+    labels = ", ".join(dict.fromkeys(l for _, l, _ in items))
+    page = card.page("KAP HABERİ", "Şirket Bildirimi", code, items[0][0].get("kapTitle") or "", body)
+    return page, f"🔴 <b>{esc(code)}</b> · {esc(labels)[:300]}\n{links}"
+
+
+def fin_card(item: dict, data: dict | None) -> tuple[str, str]:
+    y, m = item["year"], item["month"]
+    name = f"{ {3: '3 Aylık', 6: '6 Aylık', 9: '9 Aylık', 12: 'Yıllık'}.get(m, '')} {y}"
+    if data:
+        cur, prev = data.get((y, m)) or {}, data.get((y - 1, m)) or {}
+
+        def line(title: str, key: str) -> list[str]:
+            a, b = cur.get(key), prev.get(key)
+            change = pct(a, b).strip(" ()").replace("%+", "+%").replace("%-", "-%")
+            css = "" if a is None or b is None else "up" if a > b else "down" if a < b else ""
+            return [title, f"<b>{esc(fmt_tl(a))}</b>", esc(fmt_tl(b)), f"<span class='{css}'>{esc(change) or '—'}</span>"]
+
+        body = card.table(["", str(y), str(y - 1), "Değişim"], [line("Satışlar", "sales"), line("Net kâr", "profit")])
+    else:
+        body = "<p class=sub>Rakamlar henüz veri sağlayıcıda yok.</p>"
+    page = card.page("KAP · BİLANÇO", f"{name} Bilançosu", item["code"], item["title"], body)
+    return page, f'📊 <b>{esc(item["code"])}</b> · {name} bilançosu\n<a href="{link(item["index"])}">KAP\'ta aç</a>'
+
+
+DIGEST_PER_CARD = 18     # telefonda okunur kalsın diye uzun özet birkaç görsele bölünür
+
+
+def digest_cards(items: list[dict]) -> list[tuple[str, str, str]]:
+    """(görsel, alt yazı, yazılı yedek) listesi."""
+    ordered = [i for key in DIGEST_TITLES for i in items if i["kind"] == key]
+    # Aynı şirketin aynı konulu bildirimleri tek satır olur, bağlantıların hepsi alt yazıda kalır
+    merged: dict[tuple, list[dict]] = {}
+    for i in ordered:
+        merged.setdefault((i["kind"], i["code"], " ".join(str(i["text"]).split())), []).append(i)
+    entries = list(merged.items())
+    chunks = [entries[n:n + DIGEST_PER_CARD] for n in range(0, len(entries), DIGEST_PER_CARD)]
+    out = []
+    for n, chunk in enumerate(chunks, 1):
+        body, part = "", f" ({n}/{len(chunks)})" if len(chunks) > 1 else ""
+        for key, title in DIGEST_TITLES.items():
+            rows = [[esc(code), esc(text[:110]) + (f" <b>×{len(group)}</b>" if len(group) > 1 else "")]
+                    for (kind, code, text), group in chunk if kind == key]
+            if rows:
+                body += card.section(title) + card.table([], rows)
+        mine = [i for _, group in chunk for i in group]
+        links = " · ".join(f'<a href="{link(i["index"])}">{esc(i["code"])}</a>' for i in mine[:90])
+        page = card.page("KAP", "Gün Sonu Özeti" + part, now().strftime("%d.%m.%Y"), f"{len(mine)} bildirim", body)
+        out.append((page, f"🟡 <b>KAP gün sonu özeti</b>{part} · {now():%d.%m.%Y}\nKAP'ta aç: {links}",
+                    "\n\n".join(digest_messages(mine))[:4000]))
+    return out
+
+
 def digest_messages(items: list[dict]) -> list[str]:
     head = f"🟡 <b>KAP gün sonu özeti</b> · {now().strftime('%d.%m.%Y')}"
     parts = [head]
@@ -583,7 +652,7 @@ def main() -> None:
         if sent >= MAX_PER_RUN:
             break
         text = header(code, items[0][0]) + "\n\n" + "\n\n".join(block(r, l, e) for r, l, e in items)
-        if send_telegram(text[:4000], thread_id):
+        if card.send_card(*instant_card(code, items), text[:4000], thread_id):
             sent += 1
 
     # Bilançolar: rakamlar veri sağlayıcıya düşünce gönderilir
@@ -599,7 +668,7 @@ def main() -> None:
             print(f"{item['code']}: bilanço rakamları okunamadı: {exc}")
         waited = (now() - datetime.fromisoformat(item["since"])).total_seconds() / 3600
         if data or waited >= FIN_WAIT_HOURS:
-            if send_telegram(fin_message(item, data), thread_id):
+            if card.send_card(*fin_card(item, data), fin_message(item, data), thread_id):
                 sent += 1
                 continue
         remaining.append(item)
@@ -611,8 +680,8 @@ def main() -> None:
     if now() >= due and state.get("digest_date") != today:
         if digest:
             ok = True
-            for msg in digest_messages(digest):
-                ok = send_telegram(msg, thread_id) and ok
+            for page, caption, text in digest_cards(digest):
+                ok = card.send_card(page, caption, text, thread_id) and ok
             if ok:
                 print(f"Gün sonu özeti gönderildi ({len(digest)} bildirim).")
                 digest.clear()

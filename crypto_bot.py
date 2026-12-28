@@ -20,7 +20,8 @@ from email.utils import parsedate_to_datetime
 
 import requests
 
-from common import ISTANBUL, env, load_state, save_state, send_telegram, to_turkish
+import card
+from common import ISTANBUL, env, load_state, save_state, to_turkish
 
 STATE = "state_crypto.json"
 # (kaynak, adres, Türkçe mi, kelime filtresi uygulansın mı)
@@ -103,6 +104,17 @@ def format_item(item: dict) -> str:
     ])
 
 
+def news_card(item: dict) -> tuple[str, str, str]:
+    """(görsel, alt yazı, yazılı yedek)"""
+    item = {**item, "title": item["title"] if item.get("tr") else to_turkish(item["title"]), "tr": True}
+    when = item["when"].astimezone(ISTANBUL).strftime("%d.%m.%Y %H:%M") if item["when"] else ""
+    page = card.page("KRİPTO", "Kripto Haberi", item["source"], when,
+                     f"<p class=head>{card.esc(item['title'])}</p>", brand=False)
+    caption = (f"🪙 <b>{html.escape(item['title'][:700])}</b>\n"
+               f'<a href="{html.escape(item["link"], quote=True)}">Habere git</a>')
+    return page, caption, format_item(item)
+
+
 def main() -> None:
     thread_id = env("CRYPTO_THREAD_ID")
     if not thread_id:
@@ -137,7 +149,7 @@ def main() -> None:
     else:
         sent = 0
         for item in new_items[-MAX_PER_RUN:]:
-            if not send_telegram(format_item(item), thread_id):
+            if not card.send_card(*news_card(item), thread_id):
                 break
             seen.append(item["link"])
             sent += 1

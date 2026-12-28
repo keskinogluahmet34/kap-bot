@@ -350,6 +350,38 @@ def result_message(e: dict) -> str:
     ])
 
 
+def fx_title(e: dict) -> str:
+    return turkish_title(e["title"]) if e.get("translate") else e["title"]
+
+
+def send_reminder(e: dict, thread_id: str) -> bool:
+    import card
+    when = e["time"].astimezone(ISTANBUL)
+    title = fx_title(e)
+    body = (f"<p class=head>{card.esc(title)}</p>" + card.table(["Beklenti", "Önceki"], [
+        [f"<span class=big>{card.esc(e['forecast']) or '—'}</span>", f"<span class=big>{card.esc(e['previous']) or '—'}</span>"]]))
+    page = card.page("FX · HATIRLATMA", "Yaklaşan Veri", e["currency"], f"{when:%d.%m.%Y} · {when:%H:%M} TSİ", body)
+    caption = f"⏰ <b>{when:%H:%M}</b> {e['flag']} <b>{html.escape(e['currency'])}</b> {html.escape(title)}"
+    return card.send_card(page, caption, reminder_message(e), thread_id)
+
+
+def send_result(e: dict, thread_id: str) -> bool:
+    import card
+    when = e["time"].astimezone(ISTANBUL)
+    title = fx_title(e)
+    verdict = VERDICTS.get(e["verdict"], "")
+    css = {"better": "up", "worse": "down"}.get(e["verdict"], "")
+    body = (f"<p class=head>{card.esc(title)}</p>" + card.table(["Açıklanan", "Beklenti", "Önceki"], [
+        [f"<span class='big {css}'>{card.esc(e['actual'])}</span>", f"<span class=big>{card.esc(e['forecast']) or '—'}</span>",
+         f"<span class=big>{card.esc(e['previous']) or '—'}</span>"]]))
+    if verdict:
+        body += f"<p class='sub {css}'>{card.esc(verdict.strip())}</p>"
+    page = card.page("FX · SONUÇ", "Veri Açıklandı", e["currency"], f"{when:%d.%m.%Y} · {when:%H:%M} TSİ", body)
+    caption = (f"📊 {e['flag']} <b>{html.escape(e['currency'])}</b> {html.escape(title)}: "
+               f"<b>{html.escape(e['actual'])}</b>{verdict}")
+    return card.send_card(page, caption, result_message(e), thread_id)
+
+
 # ---------------------------------------------------------------- Ana akış
 
 def digest_message(events: list[dict], day) -> str:
@@ -474,7 +506,7 @@ def main() -> None:
     else:
         for e in high:
             if e["id"] not in reminded and e["time"] - window <= now < e["time"]:
-                if send_telegram(reminder_message(e), thread_id):
+                if send_reminder(e, thread_id):
                     reminded[e["id"]] = now.isoformat()
 
     # Açıklanan sonuçlar: rakamı TradingView takviminden al
@@ -502,7 +534,7 @@ def main() -> None:
                 e.update(actual=m["actual"], verdict=m["verdict"])
                 if not e["forecast"] and m["forecast"]:
                     e["forecast"] = m["forecast"]
-                if send_telegram(result_message(e), thread_id):
+                if send_result(e, thread_id):
                     reported[e["id"]] = now.isoformat()
         # Investing olaylarının rakamını doğrudan Investing'den tazeleyerek al
         if inv_due:
@@ -517,7 +549,7 @@ def main() -> None:
                     continue
                 e.update(actual=x["actual"], verdict=x["verdict"],
                          forecast=x["forecast"] or e["forecast"])
-                if send_telegram(result_message(e), thread_id):
+                if send_result(e, thread_id):
                     reported[e["id"]] = now.isoformat()
     for e in high:                             # 6 saati geçenleri bir daha deneme
         if e["time"] <= now - timedelta(hours=6):

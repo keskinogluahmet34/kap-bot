@@ -239,7 +239,7 @@ def render(page: str) -> bytes:
         subprocess.run(["google-chrome", "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
                         "--allow-file-access-from-files", "--force-device-scale-factor=1.5",
                         "--window-size=1080,4200", "--virtual-time-budget=3000",
-                        f"--screenshot={shot}", src.as_uri()], check=True, timeout=90,
+                        f"--screenshot={shot}", src.as_uri()], check=True, timeout=40,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         img = Image.open(shot).convert("RGB")
         bottom = next(y for y in range(img.height - 1, 0, -1) if img.getpixel((5, y)) != (255, 255, 255))
