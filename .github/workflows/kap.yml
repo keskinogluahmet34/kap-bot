@@ -60,6 +60,13 @@ jobs:
           FX_EXTRA: ${{ secrets.FX_EXTRA }}
         run: python holiday_fx.py
 
+      - name: Haftalık veri takvimi
+        continue-on-error: true
+        env:
+          FX_THREAD_ID: ${{ secrets.FX_THREAD_ID }}
+          FX_EXTRA: ${{ secrets.FX_EXTRA }}
+        run: python weekly_fx.py
+
       - name: Binance delist duyuruları
         continue-on-error: true
         env:
