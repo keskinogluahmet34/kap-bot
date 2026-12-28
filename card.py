@@ -35,7 +35,8 @@ def page(kicker: str, title: str, big: str, right: str, body: str, brand: bool =
     fonts = "".join(f"@font-face{{font-family:Inter;font-weight:{w};src:url({assets}/Inter-{f}.otf)}}"
                     for w, f in ((500, "Medium"), (600, "SemiBold"), (700, "Bold"), (800, "ExtraBold")))
     logo = f'<img src="{assets}/logo.png">' if brand else ""
-    foot = f"<div class=f>{'Hacim Bizimle Güzeldir 💫' if brand else ''}<small>{DISCLAIMER}</small></div>"
+    foot = "<div class=f>Hacim Bizimle Güzeldir 💫</div>" if brand else "<div class='f thin'></div>"
+    note = " · ".join(x for x in (note, DISCLAIMER) if x)
     return f"""<!doctype html><html lang=tr><meta charset=utf-8><style>{fonts}
 *{{box-sizing:border-box}}body{{margin:0;width:1080px;font-family:Inter,sans-serif;font-weight:500;color:#0b111c;background:#fff}}
 .p{{padding:36px 52px 34px}}.h{{display:flex;align-items:center;gap:44px}}.h img{{width:320px;mix-blend-mode:lighten}}
@@ -51,9 +52,9 @@ td{{padding:15px 18px;border-bottom:2px solid #e8eaee;line-height:1.35;vertical-
 .up{{color:#17713f;font-weight:700}}.down{{color:#b3261e;font-weight:700}}.big{{font-size:38px;font-weight:800}}
 .head{{font-size:42px;line-height:1.3;font-weight:700;margin:30px 0 6px}}.star{{background:#f5e9d0;padding:14px 18px;margin:26px 0 0}}.star i{{font-style:normal;color:#a97f22}}.star+table{{margin-top:0}}
 .sub{{font-size:27px;color:#4b5361;margin:12px 0 0}}
-.note{{font-size:22px;color:#4b5361;margin:22px 0 0}}.f{{background:#0e151d;color:#d9ae55;text-align:center;font-weight:700;font-size:32px;padding:20px}}.f small{{display:block;color:#c3c8d0;font-size:27px;font-weight:500;margin-top:8px}}</style>
+.thin{{padding:9px}}.note{{font-size:23px;color:#4b5361;margin:22px 0 0}}.f{{background:#0e151d;color:#d9ae55;text-align:center;font-weight:700;font-size:32px;padding:20px}}</style>
 <div class=p><div class=top><div class=h>{logo}<div><div class=k>{esc(kicker)}</div><div class=l></div><h1>{esc(title)}</h1><div class=d><b>{esc(big)}</b><span>{esc(right)}</span></div></div></div></div>
-{body}{f'<p class=note>{esc(note)}</p>' if note else ''}</div>{foot}</html>"""
+{body}<p class=note>{esc(note)}</p></div>{foot}</html>"""
 
 
 def send_card(page_html: str, caption: str, text: str, thread_id: str = "") -> bool:

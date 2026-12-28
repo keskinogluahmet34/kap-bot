@@ -219,10 +219,10 @@ table{{width:100%;border-collapse:collapse;margin-top:30px;font-size:24px}}th{{b
 td{{padding:12px 18px;border-bottom:2px solid #e8eaee}}.n{{font-weight:600}}.c{{text-align:center;white-space:nowrap}}.g{{color:#4b5361}}
 .day td{{background:#eceef2;font-weight:700;font-size:21px;letter-spacing:1.5px;border:0}}.day span{{color:#8a6820;margin-left:10px}}
 .none{{color:#4b5361}}.imp td{{background:#f5e9d0}}td i,.note i{{font-style:normal;color:#a97f22;font-size:27px}}
-.note{{font-size:22px;margin:26px 0 0}}.f{{background:#0e151d;color:#d9ae55;text-align:center;font-weight:700;font-size:36px;padding:26px}}.f small{{display:block;color:#c3c8d0;font-size:27px;font-weight:500;margin-top:8px}}</style>
+.note{{font-size:23px;line-height:1.5;margin:26px 0 0}}.f{{background:#0e151d;color:#d9ae55;text-align:center;font-weight:700;font-size:36px;padding:26px}}</style>
 <div class=p><div class=top><div class=h><img src="{assets}/logo.png"><div><div class=k>FX &amp; EKONOMİ</div><div class=l></div><h1>{title}</h1><div class=d>{span}<em>{right}</em></div></div></div></div>
 <table><tr><th>Saat<th>Para<th>Veri<th class=c>Beklenti<th class=c>Önceki</tr>{rows}</table>
-<p class=note>{note}</p></div><div class=f>Hacim Bizimle Güzeldir 💫<small>{DISCLAIMER}</small></div></html>"""
+<p class=note>{note} &nbsp;·&nbsp; {DISCLAIMER}</p></div><div class=f>Hacim Bizimle Güzeldir 💫</div></html>"""
 
 
 def render(page: str) -> bytes:
