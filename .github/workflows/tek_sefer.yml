@@ -1,0 +1,16 @@
+name: Konu numarası kontrolü
+on:
+  push:
+    branches: [claude/haftalik-takvim]
+    paths: [.github/workflows/tek_sefer.yml]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          DEST: ${{ secrets.FX_EXTRA }}
+        run: |
+          for t in 14 99999999; do
+            echo "KONU $t: $(curl -s "https://api.telegram.org/bot$TOKEN/sendChatAction" -d chat_id="${DEST%%:*}" -d message_thread_id=$t -d action=typing)"
+          done
