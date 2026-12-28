@@ -1,5 +1,5 @@
 {
-  "last_index": 1718226,
+  "last_index": 1718229,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -116,61 +116,6 @@
     ]
   },
   "fin_queue": [],
-  "digest": [
-    {
-      "kind": "insider",
-      "code": "MGROS",
-      "index": 1717538,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "insider",
-      "code": "THYAO",
-      "index": 1717539,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "insider",
-      "code": "AKSA",
-      "index": 1717761,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "rating",
-      "code": "TABGD",
-      "index": 1717837,
-      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
-    },
-    {
-      "kind": "rating",
-      "code": "TABGD",
-      "index": 1717851,
-      "text": "JCR Kredi Derecelendirme Notu"
-    },
-    {
-      "kind": "debt",
-      "code": "VAKBN",
-      "index": 1717894,
-      "text": "GMTN Programı Çerçevesinde Türkiye Dışında Sürdürülebilir Borçlanma Aracı İhracı SPK Onayı"
-    },
-    {
-      "kind": "debt",
-      "code": "YKBNK",
-      "index": 1718156,
-      "text": "Nitelikli yatırımcılara borçlanma aracı ihracı"
-    },
-    {
-      "kind": "insider",
-      "code": "RYSAS",
-      "index": 1718189,
-      "text": "RYGYO Pay Alım Bildirimi "
-    },
-    {
-      "kind": "rating",
-      "code": "TUPRS",
-      "index": 1718208,
-      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
-    }
-  ],
-  "digest_date": "2026-12-27"
+  "digest": [],
+  "digest_date": "2026-12-28"
 }
