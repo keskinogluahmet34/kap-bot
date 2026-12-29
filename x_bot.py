@@ -2,6 +2,7 @@
 
 Yeni paylaşımlar HACİM STRATEJİ grubundaki ilgili konuya gider. İlk çalışmada eski gönderiler
 paylaşılmaz; yalnızca konu ayrımı listesi kendi grubumuza gelir.
+Konusu olmayan bir hisse yazılırsa o hissenin konusu açılır ve numarası state dosyasında saklanır.
 Yalnızca bağlantı paylaşılır, metin kopyalanmaz. Yanıtlar ve yeniden paylaşımlar alınmaz.
 
 Ayarlar:
@@ -37,6 +38,44 @@ TOPICS = [
     ("Haber Akışı", 2, ["son dakika", "savaş", "trump", "saldırı", "ateşkes"]),
 ]
 DEFAULT = ("Sohbet", 14)
+NEW_TOPICS_PER_DAY = 3        # yanlış anlaşılan bir paylaşım grubu konuyla doldurmasın
+
+
+def all_codes(state: dict) -> set[str]:
+    """Borsadaki tüm hisse kodları (KAP endeks sayfası, haftada bir yenilenir)."""
+    week = f"{datetime.now(ISTANBUL):%G-%V}"
+    if state.get("codes_week") != week:
+        try:
+            r = requests.get("https://www.kap.org.tr/tr/Endeksler", headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+            r.raise_for_status()
+            codes = sorted(set(re.findall(r'"stockCode":"([A-Z0-9]{4,6})"', r.text.replace('\\"', '"'))))
+            if len(codes) > 300:
+                state.update(codes=codes, codes_week=week)
+        except Exception as exc:
+            print(f"Hisse listesi alınamadı: {type(exc).__name__}")
+    return set(state.get("codes", [])) | {"SEKUR"}      # endeks sayfasında olmayan, daha önce konusu açılmış hisse
+
+
+def new_stock(text: str, codes: set[str], known: dict) -> str:
+    """Konusu olmayan hisse kodu. Yanlışlıkla konu açmamak için kod # / $ ile ya da büyük harfle yazılmış olmalı."""
+    clean = re.sub(r"https?://\S+", " ", text)
+    letters = [c for c in re.sub(r"[#$]\w+", "", clean) if c.isalpha()]
+    shouting = len(letters) > 12 and sum(c.isupper() for c in letters) > 0.6 * len(letters)   # hepsi büyük yazılmış cümle
+    for m in re.finditer(r"(?<![A-Za-zÇĞİÖŞÜçğıöşü0-9#$])([#$]?)([A-Za-z0-9]{4,6})(?![A-Za-zÇĞİÖŞÜçğıöşü0-9])", clean):
+        mark, code = m.groups()
+        if code.upper() in codes and code.upper() not in known and (mark or (code.isupper() and not shouting)):
+            return code.upper()
+    return ""
+
+
+def create_topic(chat: str, code: str) -> int:
+    r = requests.post(f"https://api.telegram.org/bot{env('TELEGRAM_TOKEN', required=True)}/createForumTopic",
+                      json={"chat_id": chat, "name": code}, timeout=30).json()
+    if not r.get("ok"):
+        print(f"{code} konusu açılamadı:", r.get("description", ""))
+        return 0
+    print(f"{code} konusu açıldı.")
+    return r["result"]["message_thread_id"]
 
 
 def low(text: str) -> str:
@@ -44,14 +83,14 @@ def low(text: str) -> str:
     return text.replace("İ", "i").lower().replace("ı", "i")
 
 
-def route(text: str) -> tuple[str, int, str]:
+def route(text: str, stocks: dict = STOCKS) -> tuple[str, int, str]:
     """(konu, numara, eşleşen kelime)"""
     clean = re.sub(r"https?://\S+", " ", text)
-    found = [(m.start(), m.group(1)) for m in re.finditer(r"(?<![A-Za-z0-9])[#$]?([A-Za-z]{4,5})(?![A-Za-z0-9])", clean)
-             if m.group(1).upper() in STOCKS]
+    found = [(m.start(), m.group(1)) for m in re.finditer(r"(?<![A-Za-z0-9])[#$]?([A-Za-z0-9]{4,6})(?![A-Za-z0-9])", clean)
+             if m.group(1).upper() in stocks]
     if found:
         code = min(found)[1].upper()
-        return code, STOCKS[code], code
+        return code, stocks[code], code
     words = low(clean)
     for name, thread, keys in TOPICS:
         for k in keys:
@@ -109,10 +148,16 @@ def main() -> None:
     url = lambda p: f"https://x.com/{ACCOUNT}/status/{p['id']}"
     full = lambda p: (p.get("note_tweet") or {}).get("text") or p.get("text", "")
 
+    stocks = {**STOCKS, **state.get("topics", {})}
+    codes = all_codes(state)
+    save_state(STATE, state)
+
     if first:
         lines = []
         for p in reversed(posts):
-            name, _, word = route(full(p))
+            name, _, word = route(full(p), stocks)
+            if name not in stocks and (code := new_stock(full(p), codes, stocks)):
+                name, word = f"{code} (yeni konu açılır)", ""
             lines.append(f'<a href="{url(p)}">Gönderi</a> → <b>{name}</b>' + (f" ({html.escape(word)})" if word else ""))
         for n in range(0, len(lines), 25):
             send(env("CHAT_ID", required=True), TRIAL_THREAD, "🧪 <b>X konu ayrımı denemesi</b>\n" + "\n".join(lines[n:n + 25]))
@@ -122,7 +167,16 @@ def main() -> None:
         print("FX_EXTRA yok, X paylaşımı gönderilemedi.")
         return
     for p in posts:
-        name, thread, _ = route(full(p))
+        name, thread, _ = route(full(p), stocks)
+        code = "" if name in stocks else new_stock(full(p), codes, stocks)
+        if code and LIVE and state.get("new_day") != today:
+            state.update(new_day=today, new_count=0)
+        if code and LIVE and state["new_count"] < NEW_TOPICS_PER_DAY and (made := create_topic(chat, code)):
+            name, thread = code, made
+            stocks[code] = made
+            state.setdefault("topics", {})[code] = made
+            state["new_count"] += 1
+            save_state(STATE, state)
         text = f'<a href="{url(p)}">Bobo X’te paylaştı</a>'
         ok = send(chat, str(thread), text, url(p)) if LIVE else \
             send(chat, TRIAL_THREAD, f"{text}\n<i>deneme: Hacim’de <b>{name}</b> konusuna gidecek</i>", url(p))
