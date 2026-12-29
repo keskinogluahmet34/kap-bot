@@ -27,14 +27,38 @@ TRIAL_THREAD = "3"            # kendi grubumuzdaki deneme konusu
 FIRST_COUNT = 50              # ilk çalışmada konu ayrımını görmek için okunacak gönderi
 DAILY_LIMIT = 100             # bir günde okunacak en çok gönderi (yaklaşık 0,50 dolar)
 
-STOCKS = {"SEKUR": 165, "KARTN": 6393, "YAPRK": 6424, "ISVEA": 6431,
-          "KGYO": 612, "MARMR": 834, "RTALB": 1590, "FONET": 2684, "RODRG": 3601, "ODINE": 5031, "CRDFA": 6291,
-          "PRDGS": 6414, "GUNDG": 6463, "HURGZ": 6470, "MAGEN": 6494, "BIGTK": 6548}      # 29.12.2026 listesi
+# 29.12.2026 konu listesi; aynı hissenin iki konusu varsa son yazışılan
+STOCKS = {"FONET": 2684, "PRDGS": 6414, "MARMR": 834, "BIGTK": 6548, "RTALB": 1590, "KGYO": 612, "RODRG": 3601,
+          "ODINE": 5031, "MAGEN": 6494, "GUNDG": 6463, "CRDFA": 6291, "HURGZ": 6470, "KARTN": 6393, "ISVEA": 6431,
+          "SEKUR": 165, "YAPRK": 6424, "FLAP": 3666, "OFSYM": 5722, "BIENY": 957, "GENTS": 5615, "KONKA": 2537,
+          "EKGYO": 6369, "BAKAB": 6358, "AKBNK": 5957, "EUHOL": 6334, "PENTA": 6338, "KMPUR": 6340, "PNLSN": 6321,
+          "ADGYO": 6307, "VESBE": 6303, "GLRMK": 6252, "HEKTS": 5749, "SARAE": 5707, "TUPRS": 6199, "CANTE": 535,
+          "PRKAB": 1418, "ETILR": 2910, "CWENE": 3459, "SOKM": 5991, "KUVVA": 5666, "BFREN": 5964, "HUNER": 52,
+          "YKBNK": 5878, "SVGYO": 617, "IEYHO": 4057, "ANELE": 5817, "TRHOL": 5363, "ARMGD": 5805, "PEKGY": 2057,
+          "GOLTS": 5700, "YIGIT": 2500, "OZATD": 5362, "PCILT": 5688, "SASA": 545, "KUTPO": 641, "BERA": 122,
+          "KONTR": 79, "LYDYE": 3692, "UFUK": 3658, "MANAS": 253, "RALYH": 5372, "DUNYH": 5632, "BSOKE": 2588,
+          "ESCAR": 4524, "BALSU": 246, "ZOREN": 4882, "EUPWR": 1449, "PAMEL": 4700, "ALKLC": 4227, "AKSA": 1414,
+          "PGSUS": 3545, "VKING": 5491, "PKENT": 630, "LYDHO": 5368, "MERCN": 3392, "LRSHO": 1649, "HOROZ": 854,
+          "TERA": 4608, "HEDEF": 2894, "HALKB": 4485, "GRTHO": 3212, "DSTKF": 873, "ISSEN": 3157, "KBORU": 3832,
+          "GEDIK": 4164, "NUGYO": 290, "AKYHO": 4094, "PASEU": 3029, "OZRDN": 76, "EUYO": 192, "KTLEV": 3187,
+          "YUNSA": 345, "SKYMD": 2807, "ASTOR": 3493, "DOGUB": 3533, "GMTAS": 3210, "BURVA": 2915, "KOCMT": 621,
+          "TTRAK": 3422, "IHAAS": 525, "KZBGY": 1942, "DOKTA": 2768, "SOKE": 2599, "NIBAS": 1420, "GRSEL": 205,
+          "ESEN": 2738, "TSPOR": 445, "BJKAS": 1212, "KUYAS": 725, "CELHA": 3207, "ELITE": 2783, "SAFKR": 2786,
+          "ARDYZ": 2790, "BINHO": 40, "CGCAM": 2852, "BKRGY": 2979, "DARDL": 3192, "OTTO": 3190, "ESCOM": 2780,
+          "BULGS": 2999, "TEKTU": 2994, "KCAER": 2817, "PETKM": 2968, "TATEN": 1650, "CLEBI": 634, "YYAPI": 227,
+          "REEDR": 1781, "IZENR": 1595, "PSDTC": 1374, "ULUSE": 519, "BARMA": 1016, "ZGYO": 1933, "KFEIN": 1648,
+          "GOKNR": 138, "BINBN": 1910, "DOAS": 417, "OZSUB": 1148, "CRFSA": 1168, "FORTE": 1194, "BORLS": 663,
+          "SKBNK": 1082, "DERHL": 464, "TRILC": 84, "ATEKS": 1048, "ALCTL": 1039, "DOFRB": 835, "AKSEN": 541,
+          "GUBRF": 471, "MIATK": 536, "AVHOL": 529, "DURKN": 408, "KOPOL": 160, "ARTMS": 108}
+AMBIGUOUS = {"HEDEF", "UFUK", "ESEN", "ELITE", "GEDIK", "TERA", "MANAS"}   # günlük kelime de olabilir: yalnız # / $ ile
 # (konu adı, numara, kelimeler) — ilk uyan kazanır; hiçbiri uymazsa Sohbet
 TOPICS = [
+    ("Halka Arz", 276, ["halka arz"]),
+    ("GÜMÜŞ", 1289, ["gümüş", "gümüşte", "xagusd"]),
+    ("DXY", 5077, ["dxy", "dolar endeksi"]),
     ("XU100", 193, ["xu100", "xu030", "bist", "bist100", "bist30", "endeks", "endekste", "endeksi"]),
     ("Crypto", 115, ["bitcoin", "btc", "ethereum", "eth", "kripto", "altcoin", "coin", "solana"]),
-    ("FX", 91, ["dolar", "euro", "usdtry", "eurusd", "dxy", "parite", "ons", "altın", "gümüş", "petrol", "brent",
+    ("FX", 91, ["dolar", "euro", "usdtry", "eurusd", "parite", "ons", "altın", "petrol", "brent",
                 "fed", "faiz", "enflasyon", "tüfe", "tcmb"]),
     ("Haber Akışı", 2, ["son dakika", "savaş", "trump", "saldırı", "ateşkes"]),
 ]
@@ -87,8 +111,11 @@ def low(text: str) -> str:
 def route(text: str, stocks: dict = STOCKS) -> tuple[str, int, str]:
     """(konu, numara, eşleşen kelime)"""
     clean = re.sub(r"https?://\S+", " ", text)
-    found = [(m.start(), m.group(1)) for m in re.finditer(r"(?<![A-Za-z0-9])[#$]?([A-Za-z0-9]{4,6})(?![A-Za-z0-9])", clean)
-             if m.group(1).upper() in stocks]
+    found = []
+    for m in re.finditer(r"(?<![A-Za-zÇĞİÖŞÜçğıöşü0-9#$])([#$]?)([A-Za-z0-9]{4,6})(?![A-Za-zÇĞİÖŞÜçğıöşü0-9])", clean):
+        mark, code = m.groups()
+        if code.upper() in stocks and (mark or (code.isupper() and code not in AMBIGUOUS)):
+            found.append((m.start(), code))
     if found:
         code = min(found)[1].upper()
         return code, stocks[code], code
