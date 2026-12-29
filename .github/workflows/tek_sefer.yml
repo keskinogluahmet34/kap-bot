@@ -1,0 +1,53 @@
+name: Resmi veri ornegi
+on:
+  push:
+    branches: [claude/haftalik-takvim]
+    paths: [.github/workflows/tek_sefer.yml]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p out && python3 - <<'P'
+          import urllib.request
+          UA={"User-Agent":"Mozilla/5.0 (compatible; kap-bot)","Accept":"*/*"}
+          S={"bls.ics":"https://www.bls.gov/schedule/news_release/bls.ics",
+          "bea.json":"https://apps.bea.gov/API/signup/release_dates.json",
+          "bea_sched.html":"https://www.bea.gov/news/schedule",
+          "bea_rss.xml":"https://apps.bea.gov/rss/rss.xml",
+          "fed.json":"https://www.federalreserve.gov/json/calendar.json",
+          "fed_mon.xml":"https://www.federalreserve.gov/feeds/press_monetary.xml",
+          "claims.html":"https://oui.doleta.gov/unemploy/claims.asp",
+          "dol_data.pdf":"https://www.dol.gov/ui/data.pdf",
+          "census.html":"https://www.census.gov/economic-indicators/calendar-listview.html",
+          "census_ind.html":"https://www.census.gov/economic-indicators/",
+          "census_rss.xml":"https://www.census.gov/economic-indicators/indicator.xml",
+          "ecb_week.html":"https://www.ecb.europa.eu/press/calendars/weekly/html/index.en.html",
+          "ecb_gc.html":"https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+          "ecb_rss.xml":"https://www.ecb.europa.eu/rss/press.html",
+          "ecb_stat.html":"https://www.ecb.europa.eu/press/calendars/statscal/html/index.en.html",
+          "eurostat.html":"https://ec.europa.eu/eurostat/news/release-calendar",
+          "eurostat.ics":"https://ec.europa.eu/eurostat/o/calendars/eventsIcal?theme=0&category=0",
+          "eurostat.json":"https://ec.europa.eu/eurostat/o/calendars/eventsJson?start=2026-12-28T00:00:00Z&end=2027-01-11T00:00:00Z&timeZone=UTC&theme=0&category=0",
+          "ons.xml":"https://www.ons.gov.uk/releasecalendar?rss",
+          "boe.html":"https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates",
+          "tcmb_ppk.html":"https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Temel+Faaliyetler/Para+Politikasi/PPK",
+          "tcmb_takvim.html":"https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim",
+          "tcmb_en.html":"https://www.tcmb.gov.tr/wps/wcm/connect/EN/TCMB+EN/Main+Menu/Core+Functions/Monetary+Policy/MPC",
+          "tuik.html":"https://veriportali.tuik.gov.tr/tr/calendar",
+          "tuik_ana.html":"https://www.tuik.gov.tr/",
+          "dallas.html":"https://www.dallasfed.org/research/surveys/tbos",
+          "nyfed_cal.html":"https://www.newyorkfed.org/research/calendars/nationalecon_cal.html"}
+          for n,u in S.items():
+              try:
+                  r=urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=30);b=r.read();open("out/"+n,"wb").write(b);print("SONUC",n,r.status,len(b),r.headers.get("Content-Type"))
+              except Exception as e: print("SONUC",n,"HATA",str(e)[:80])
+          import re,urllib.parse
+          h=open("out/tuik.html",encoding="utf-8",errors="replace").read()
+          for i,s in enumerate(re.findall(r'src="([^"]+\.js[^"]*)"',h)[:4]):
+              try:
+                  b=urllib.request.urlopen(urllib.request.Request(urllib.parse.urljoin("https://veriportali.tuik.gov.tr/",s),headers=UA),timeout=60).read();open(f"out/tuik{i}.js","wb").write(b);print("SONUC js",s,len(b))
+              except Exception as e: print("SONUC js",s,str(e)[:80])
+          P
+      - uses: actions/upload-artifact@v4
+        with: {name: out, path: out, retention-days: 1}
