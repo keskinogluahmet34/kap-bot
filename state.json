@@ -1,5 +1,5 @@
 {
-  "last_index": 1718923,
+  "last_index": 1718934,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -116,85 +116,6 @@
     ]
   },
   "fin_queue": [],
-  "digest": [
-    {
-      "kind": "insider",
-      "code": "ECZYT",
-      "index": 1718242,
-      "text": "EİS Eczacıbaşı İlaç, Sınai ve Finansal Yatırımlar Sanayi ve Ticaret A.Ş. Pay Alımı Hakkında"
-    },
-    {
-      "kind": "insider",
-      "code": "HEKTS",
-      "index": 1718314,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "insider",
-      "code": "TKFEN",
-      "index": 1718320,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "insider",
-      "code": "ENTRA",
-      "index": 1718325,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "index",
-      "code": "PETKM",
-      "index": 1718504,
-      "text": "-"
-    },
-    {
-      "kind": "insider",
-      "code": "AKSA",
-      "index": 1718596,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "insider",
-      "code": "MGROS",
-      "index": 1718604,
-      "text": "Pay Alım Satım Bildirimi"
-    },
-    {
-      "kind": "debt",
-      "code": "AKBNK",
-      "index": 1718836,
-      "text": "Yurtdışı Piyasalara Tahvil İhracı"
-    },
-    {
-      "kind": "debt",
-      "code": "AKBNK",
-      "index": 1718846,
-      "text": "Yurtdışı Piyasalara Tahvil İhracı"
-    },
-    {
-      "kind": "debt",
-      "code": "GARAN",
-      "index": 1718887,
-      "text": "Yurtdışı Piyasalara Tahvil İhracı SPK Onayı"
-    },
-    {
-      "kind": "rating",
-      "code": "FROTO",
-      "index": 1718896,
-      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
-    },
-    {
-      "kind": "insider",
-      "code": "RYSAS",
-      "index": 1718910,
-      "text": "RYGYO Pay Alım Bildirimi\n"
-    },
-    {
-      "kind": "rating",
-      "code": "FROTO",
-      "index": 1718913,
-      "text": "JCR-ER Kredi Derecelendirme Notu"
-    }
-  ],
-  "digest_date": "2026-12-28"
+  "digest": [],
+  "digest_date": "2026-12-29"
 }
