@@ -5,19 +5,11 @@ Her veri için:
   2. Açıklanınca sonuç (açıklanan, beklenti, önceki)
   Ayrıca her sabah 08:00'de (FX_DIGEST_HOUR) günün önemli verileri tek liste halinde gelir.
 
-Kaynaklar birlikte kullanılır:
-  • Forex Factory  — kırmızı (High) etkili olaylar (ana omurga, güvenilir JSON)
-  • Investing.com  — 3 yıldızlı olaylar; Forex Factory'nin "orta" saydığı ama
-                     Investing'in üst sıraya koyduğu verileri de yakalar
-                     (ör. İşsizlik Haklarından Yararlanma Başvuruları).
-İki kaynak aynı para birimi + ~3 dk içinde örtüşürse tek sefer gönderilir.
-Investing erişilemezse Forex Factory tek başına çalışmaya devam eder.
-Açıklanan rakam: Forex Factory olaylarında TradingView'den, Investing olaylarında
-doğrudan Investing'den alınır.
+Kaynak: Forex Factory kırmızı (High) etkili olaylar; açıklanan rakam TradingView'den.
+(Investing.com 29.12.2026'da kaldırıldı: site botu engelliyor ve verinin dağıtımına izin vermiyor.)
 
 Ayarlar:
   FX_THREAD_ID     FX konusunun numarası (zorunlu, yoksa adım atlanır)
-  FX_INV_STARS     Investing'den en az kaç yıldız alınsın (varsayılan 3)
   FX_REMIND_HOURS  Kaç saat önce hatırlatılsın (varsayılan 1)
 """
 
@@ -54,105 +46,6 @@ def flag_for_country(code: str) -> str:
         return "".join(chr(127397 + ord(c)) for c in code.upper())
     return "🌐"
 
-
-# ---------------------------------------------------------------- Investing.com
-
-INV_MONTHS = {
-    "Ocak": 1, "Şubat": 2, "Mart": 3, "Nisan": 4, "Mayıs": 5, "Haziran": 6,
-    "Temmuz": 7, "Ağustos": 8, "Eylül": 9, "Ekim": 10, "Kasım": 11, "Aralık": 12,
-}
-INV_DATE_RE = re.compile(r"(\d{1,2})\s+([A-Za-zçğıöşüÇĞİÖŞÜ]+)\s+(\d{4})")
-INV_TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
-
-
-def fetch_investing(now: datetime, min_stars: int) -> list[dict]:
-    """Investing.com ekonomik takviminden min_stars ve üzeri yıldızlı olaylar.
-
-    Saatler GMT (timeZone=55) istenir, böylece doğrudan UTC kabul edilir.
-    Satır yapısı: tarih ayraç satırları + eventRowId_<id> olay satırları.
-    """
-    from bs4 import BeautifulSoup  # yalnızca burada gerekli
-
-    data = [
-        ("dateFrom", (now - timedelta(days=1)).strftime("%Y-%m-%d")),
-        ("dateTo", (now + timedelta(days=1)).strftime("%Y-%m-%d")),
-        ("timeZone", "55"),  # GMT → UTC
-        ("timeFilter", "timeOnly"),
-        ("currentTab", "custom"),
-        ("submitFilters", "1"),
-        ("limit_from", "0"),
-    ] + [("importance[]", str(s)) for s in range(min_stars, 4)]
-    r = None
-    for host in ("https://tr.investing.com", "https://www.investing.com"):  # önce Türkçe
-        r = requests.post(
-            f"{host}/economic-calendar/Service/getCalendarFilteredData",
-            data=data, timeout=30,
-            headers={
-                "User-Agent": UA,
-                "X-Requested-With": "XMLHttpRequest",
-                "Referer": f"{host}/economic-calendar/",
-                "Accept": "application/json, text/javascript, */*; q=0.01",
-                "Content-Type": "application/x-www-form-urlencoded",
-            },
-        )
-        if r.status_code == 200:
-            break
-        print(f"{host}: HTTP {r.status_code}")
-    if r is None or r.status_code != 200:
-        raise RuntimeError("Investing erişilemedi")
-    soup = BeautifulSoup(r.json()["data"], "html.parser")
-
-    events = []
-    cur_date = None
-    for row in soup.find_all("tr"):
-        rid = row.get("id", "") or ""
-        if not rid.startswith("eventRowId_"):
-            m = INV_DATE_RE.search(row.get_text(" ", strip=True))
-            if m and m.group(2) in INV_MONTHS:
-                cur_date = (int(m.group(3)), INV_MONTHS[m.group(2)], int(m.group(1)))
-            continue
-        if cur_date is None:
-            continue
-        eid = rid.replace("eventRowId_", "")
-        sentiment = row.find("td", class_="sentiment")
-        stars = len(sentiment.select("i.grayFullBullishIcon")) if sentiment else 0
-        if stars < min_stars:
-            continue
-        time_td = row.find("td", class_="first")
-        tm = INV_TIME_RE.match(time_td.get_text(strip=True)) if time_td else None
-        if not tm:   # "Tüm Gün" / "Tatil" gibi saatsiz satırları atla
-            continue
-        when = datetime(cur_date[0], cur_date[1], cur_date[2],
-                        int(tm.group(1)), int(tm.group(2)), tzinfo=timezone.utc)
-        cur_td = row.find("td", class_="flagCur")
-        currency = cur_td.get_text(strip=True) if cur_td else ""
-        flag_span = cur_td.find("span", title=True) if cur_td else None
-        country = flag_span["title"] if flag_span else ""
-
-        def cell(prefix: str) -> str:
-            td = soup.find(id=f"{prefix}_{eid}")
-            return td.get_text(strip=True).replace("\xa0", "") if td else ""
-
-        actual_td = soup.find(id=f"eventActual_{eid}")
-        verdict = ""
-        if actual_td:
-            cls = actual_td.get("class", [])
-            verdict = "better" if "greenFont" in cls else "worse" if "redFont" in cls else ""
-        name_td = row.find("td", class_="event")
-        events.append({
-            "id": f"inv{eid}",
-            "time": when,
-            "title": name_td.get_text(" ", strip=True) if name_td else "",
-            "flag": CURRENCY_FLAGS.get(currency, flag_for_country("")),
-            "where": " ".join(x for x in (country, currency) if x),
-            "currency": currency,
-            "stars": stars,
-            "actual": cell("eventActual"),
-            "forecast": cell("eventForecast"),
-            "previous": cell("eventPrevious"),
-            "verdict": verdict,
-        })
-    return events
 
 # ---------------------------------------------------------------- TradingView
 
@@ -270,45 +163,6 @@ def ff_to_event(ff: dict) -> dict:
         "where": ff["currency"], "currency": ff["currency"], "stars": 3,
         "actual": "", "forecast": ff["forecast"], "previous": ff["previous"], "verdict": "",
     }
-
-
-# ---------------------------------------------------------------- Investing kayıt
-
-def inv_store(e: dict) -> dict:
-    """Investing olayını state içinde saklanabilir sade bir sözlüğe çevirir."""
-    return {
-        "id": e["id"], "time": e["time"].isoformat(), "title": e["title"],
-        "flag": e["flag"], "where": e["where"], "currency": e["currency"],
-        "stars": e["stars"], "forecast": e["forecast"], "previous": e["previous"],
-    }
-
-
-def inv_to_event(i: dict) -> dict:
-    return {
-        "id": i["id"], "time": datetime.fromisoformat(i["time"]), "title": i["title"],
-        "translate": False, "flag": i["flag"], "where": i["where"],
-        "currency": i["currency"], "stars": i["stars"],
-        "actual": "", "forecast": i["forecast"], "previous": i["previous"], "verdict": "",
-    }
-
-
-def covered_by_ff(inv_ev: dict, ff_events: list[dict]) -> bool:
-    """Investing olayı Forex Factory'deki AYNI gösterge mi (çift mesajı önlemek için).
-
-    Aynı anda (örn. ABD 13:30) birden çok veri çıkabildiğinden sadece para birimi +
-    saat yetmez; aynı gösterge olduğunu doğrulamak için beklenti ya da önceki rakamın
-    da tutması aranır. Doğrulanamazsa elenmez (eksik göndermektense bir kez fazla).
-    """
-    fi_f, fi_p = _num(inv_ev["forecast"]), _num(inv_ev["previous"])
-    for f in ff_events:
-        if f["currency"] != inv_ev["currency"]:
-            continue
-        if abs((f["time"] - inv_ev["time"]).total_seconds()) > 180:
-            continue
-        if (fi_f is not None and fi_f == _num(f["forecast"])) or \
-           (fi_p is not None and fi_p == _num(f["previous"])):
-            return True
-    return False
 
 
 # ---------------------------------------------------------------- Mesajlar
@@ -452,8 +306,6 @@ def main() -> None:
     reminded = dict(state.get("reminded_ff", {}))
     remind_hours = float(env("FX_REMIND_HOURS") or 1)
 
-    inv_stars = int(env("FX_INV_STARS") or 3)
-
     # Forex Factory listesini saatte en fazla bir kez yenile (site istek sınırı var)
     fetched = state.get("ff_high_fetched", "")
     if not fetched or now - datetime.fromisoformat(fetched) > timedelta(minutes=55):
@@ -464,20 +316,7 @@ def main() -> None:
         except Exception as exc:
             print(f"Forex Factory okunamadı: {exc}")
 
-    # Investing.com 3 yıldızlı olaylar (Forex Factory'nin orta saydıklarını da yakalar)
-    inv_fetched = state.get("inv_high_fetched", "")
-    if not inv_fetched or now - datetime.fromisoformat(inv_fetched) > timedelta(minutes=55):
-        try:
-            state["inv_high"] = [inv_store(e) for e in fetch_investing(now, inv_stars)]
-            state["inv_high_fetched"] = now.isoformat()
-            print(f"Investing: {len(state['inv_high'])} ⭐{inv_stars}+ olay.")
-        except Exception as exc:
-            print(f"Investing okunamadı: {exc}")   # erişilemezse Forex Factory tek başına çalışır
-
-    ff_events = [ff_to_event(f) for f in state.get("ff_high", [])]
-    inv_events = [inv_to_event(i) for i in state.get("inv_high", [])]
-    inv_only = [e for e in inv_events if not covered_by_ff(e, ff_events)]
-    high = ff_events + inv_only
+    high = [ff_to_event(f) for f in state.get("ff_high", [])]
     high.sort(key=lambda e: e["time"])
 
     # Aynı gün içinde özdeş başlık tekrarını tek olaya indir (en erken saati tut).
@@ -517,40 +356,21 @@ def main() -> None:
             if e["time"] <= now:
                 reported[e["id"]] = now.isoformat()
     elif due:
-        ff_due = [e for e in due if not str(e["id"]).startswith("inv")]
-        inv_due = [e for e in due if str(e["id"]).startswith("inv")]
-        # Forex Factory olaylarının rakamını TradingView takviminden al
-        if ff_due:
-            try:
-                tv = fetch_tradingview(now, 1)
-            except Exception as exc:
-                tv = []
-                print(f"TradingView okunamadı: {exc}")
-            for e in ff_due:
-                m = match_actual({"time": e["time"].isoformat(), "currency": e["currency"],
-                                  "forecast": e["forecast"], "previous": e["previous"]}, tv)
-                if not m or not m["actual"]:
-                    continue                  # henüz açıklanmadı / eşleşmedi, sonra tekrar dene
-                e.update(actual=m["actual"], verdict=m["verdict"])
-                if not e["forecast"] and m["forecast"]:
-                    e["forecast"] = m["forecast"]
-                if send_result(e, thread_id):
-                    reported[e["id"]] = now.isoformat()
-        # Investing olaylarının rakamını doğrudan Investing'den tazeleyerek al
-        if inv_due:
-            try:
-                fresh = {x["id"]: x for x in fetch_investing(now, inv_stars)}
-            except Exception as exc:
-                fresh = {}
-                print(f"Investing (sonuç) okunamadı: {exc}")
-            for e in inv_due:
-                x = fresh.get(e["id"])
-                if not x or not x["actual"]:
-                    continue
-                e.update(actual=x["actual"], verdict=x["verdict"],
-                         forecast=x["forecast"] or e["forecast"])
-                if send_result(e, thread_id):
-                    reported[e["id"]] = now.isoformat()
+        try:
+            tv = fetch_tradingview(now, 1)
+        except Exception as exc:
+            tv = []
+            print(f"TradingView okunamadı: {exc}")
+        for e in due:
+            m = match_actual({"time": e["time"].isoformat(), "currency": e["currency"],
+                              "forecast": e["forecast"], "previous": e["previous"]}, tv)
+            if not m or not m["actual"]:
+                continue                  # henüz açıklanmadı / eşleşmedi, sonra tekrar dene
+            e.update(actual=m["actual"], verdict=m["verdict"])
+            if not e["forecast"] and m["forecast"]:
+                e["forecast"] = m["forecast"]
+            if send_result(e, thread_id):
+                reported[e["id"]] = now.isoformat()
     for e in high:                             # 6 saati geçenleri bir daha deneme
         if e["time"] <= now - timedelta(hours=6):
             reported.setdefault(e["id"], now.isoformat())
@@ -560,8 +380,6 @@ def main() -> None:
         "digest_date": state.get("digest_date", ""),
         "ff_high": state.get("ff_high", []),
         "ff_high_fetched": state.get("ff_high_fetched", ""),
-        "inv_high": state.get("inv_high", []),
-        "inv_high_fetched": state.get("inv_high_fetched", ""),
         "reported_ff": {k: v for k, v in reported.items() if v >= cutoff},
         "reminded_ff": {k: v for k, v in reminded.items() if v >= cutoff},
     })
