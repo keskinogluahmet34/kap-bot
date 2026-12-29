@@ -1,5 +1,5 @@
 {
-  "last_index": 1718879,
+  "last_index": 1718898,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -170,6 +170,18 @@
       "code": "AKBNK",
       "index": 1718846,
       "text": "Yurtdışı Piyasalara Tahvil İhracı"
+    },
+    {
+      "kind": "debt",
+      "code": "GARAN",
+      "index": 1718887,
+      "text": "Yurtdışı Piyasalara Tahvil İhracı SPK Onayı"
+    },
+    {
+      "kind": "rating",
+      "code": "FROTO",
+      "index": 1718896,
+      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
     }
   ],
   "digest_date": "2026-12-28"
