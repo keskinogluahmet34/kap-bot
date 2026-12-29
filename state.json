@@ -1,5 +1,5 @@
 {
-  "last_index": 1718317,
+  "last_index": 1718320,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -127,6 +127,12 @@
       "kind": "insider",
       "code": "HEKTS",
       "index": 1718314,
+      "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "insider",
+      "code": "TKFEN",
+      "index": 1718320,
       "text": "Pay Alım Satım Bildirimi"
     }
   ],
