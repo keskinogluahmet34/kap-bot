@@ -63,7 +63,6 @@ TOPICS = [
     ("Haber Akışı", 2, ["son dakika", "savaş", "trump", "saldırı", "ateşkes"]),
 ]
 DEFAULT = ("Sohbet", 14)
-NEW_TOPICS_PER_DAY = 3        # yanlış anlaşılan bir paylaşım grubu konuyla doldurmasın
 
 
 def all_codes(state: dict) -> set[str]:
@@ -197,13 +196,10 @@ def main() -> None:
     for p in posts:
         name, thread, _ = route(full(p), stocks)
         code = "" if name in stocks else new_stock(full(p), codes, stocks)
-        if code and LIVE and state.get("new_day") != today:
-            state.update(new_day=today, new_count=0)
-        if code and LIVE and state["new_count"] < NEW_TOPICS_PER_DAY and (made := create_topic(chat, code)):
+        if code and LIVE and (made := create_topic(chat, code)):
             name, thread = code, made
             stocks[code] = made
             state.setdefault("topics", {})[code] = made
-            state["new_count"] += 1
             save_state(STATE, state)
         text = f'<a href="{url(p)}">Bobo X’te paylaştı</a>'
         ok = send(chat, str(thread), text, url(p)) if LIVE else \
