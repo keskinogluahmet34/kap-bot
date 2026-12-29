@@ -1,5 +1,5 @@
 {
-  "last_index": 1718594,
+  "last_index": 1718606,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -146,6 +146,18 @@
       "code": "PETKM",
       "index": 1718504,
       "text": "-"
+    },
+    {
+      "kind": "insider",
+      "code": "AKSA",
+      "index": 1718596,
+      "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "insider",
+      "code": "MGROS",
+      "index": 1718604,
+      "text": "Pay Alım Satım Bildirimi"
     }
   ],
   "digest_date": "2026-12-28"
