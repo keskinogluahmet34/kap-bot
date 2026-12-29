@@ -79,6 +79,12 @@ jobs:
           FX_EXTRA: ${{ secrets.FX_EXTRA }}
         run: python greetings.py
 
+      - name: Aylık kurallar bildirisi
+        continue-on-error: true
+        env:
+          FX_EXTRA: ${{ secrets.FX_EXTRA }}
+        run: python rules_bot.py
+
       - name: Resmi kaynaklı FX takvimi (deneme, yalnız kendi grubumuz)
         continue-on-error: true
         env:
