@@ -1,5 +1,5 @@
 {
-  "last_index": 1718912,
+  "last_index": 1718923,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -188,6 +188,12 @@
       "code": "RYSAS",
       "index": 1718910,
       "text": "RYGYO Pay Alım Bildirimi\n"
+    },
+    {
+      "kind": "rating",
+      "code": "FROTO",
+      "index": 1718913,
+      "text": "JCR-ER Kredi Derecelendirme Notu"
     }
   ],
   "digest_date": "2026-12-28"
