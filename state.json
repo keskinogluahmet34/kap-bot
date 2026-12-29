@@ -1,5 +1,5 @@
 {
-  "last_index": 1718833,
+  "last_index": 1718836,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -158,6 +158,12 @@
       "code": "MGROS",
       "index": 1718604,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "debt",
+      "code": "AKBNK",
+      "index": 1718836,
+      "text": "Yurtdışı Piyasalara Tahvil İhracı"
     }
   ],
   "digest_date": "2026-12-28"
