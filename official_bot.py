@@ -19,17 +19,32 @@ import weekly_fx
 from common import ISTANBUL, env, load_state, save_state
 
 STATE = "state_official.json"
-COLS = ("Önceki", "Kaynak")
+SURVEY = "Beklenti: TCMB Piyasa Katılımcıları Anketi"
 TAG = " · <i>deneme, resmi kaynak</i>"
 REFRESH = timedelta(hours=6)          # BLS günlük sorgu sınırı düşük
 GIVE_UP = timedelta(hours=6)          # sonuç bu kadar süre beklenir
 
 
-def table_row(e: dict, star: bool) -> str:
+def cell(value: str) -> str:
+    return html.escape(value) or "—"
+
+
+def table_row(e: dict, star: bool, forecast: bool) -> str:
     esc = html.escape
     return (f"<tr class={'imp' if star else 'std'}><td><b>{e['time'].astimezone(ISTANBUL):%H:%M}</b></td>"
             f"<td><b>{esc(e['currency'])}</b></td><td class=n>{esc(e['title'])}{' <i>★</i>' if star else ''}</td>"
-            f"<td class=c><b>{esc(e['previous']) or '—'}</b></td><td class='c g'>{esc(e['source'])}</td></tr>")
+            + (f"<td class=c><b>{cell(e['forecast'])}</b></td>" if forecast else "")
+            + f"<td class=c><b>{cell(e['previous'])}</b></td><td class='c g'>{esc(e['source'])}</td></tr>")
+
+
+def draw(builder, day, events: list[dict]) -> str:
+    """Haftalık/günlük tablo; beklentisi olan veri varsa Beklenti sütunu da eklenir."""
+    has = any(e["forecast"] for e in events)
+    page = builder(day, events, lambda e, star: table_row(e, star, has),
+                   ("Beklenti<th class=c>Önceki" if has else "Önceki", "Kaynak"))
+    if has:
+        page = page.replace("colspan=5", "colspan=6").replace("Saatler TSİ’dir", f"Saatler TSİ’dir &nbsp;·&nbsp; {SURVEY}")
+    return page
 
 
 def key(e: dict) -> str:
@@ -71,7 +86,7 @@ def weekly(now: datetime, state: dict) -> None:
                f" – {friday.day} {weekly_fx.MONTHS[friday.month]}{TAG}")
     if failed:
         caption += f"\nOkunamayan kaynak: {', '.join(failed)}"
-    if photo(weekly_fx.build_html(monday, pick(events), table_row, COLS), caption):
+    if photo(draw(weekly_fx.build_html, monday, pick(events)), caption):
         state["week"] = str(monday)
 
 
@@ -107,24 +122,37 @@ def groups(events: list[dict]) -> list[list[dict]]:
 def values_card(kicker: str, title: str, group: list[dict], cols: list[str], cells) -> str:
     when = group[0]["time"].astimezone(ISTANBUL)
     rows = [[f"<b>{card.esc(e['title'])}</b>", *cells(e)] for e in group]
+    note = f"Kaynak: {', '.join(dict.fromkeys(e['source'] for e in group))}"
+    if any(e["forecast"] for e in group):
+        note += f" · {SURVEY}"
     return card.page(kicker, title, group[0]["currency"], f"{when:%d.%m.%Y} · {when:%H:%M} TSİ",
-                     card.table(["Veri", *cols], rows, first_bold=False), note=f"Kaynak: {', '.join(dict.fromkeys(e['source'] for e in group))}")
+                     card.table(["Veri", *cols], rows, first_bold=False), note=note)
 
 
 def send_reminder(group: list[dict]) -> bool:
     when = group[0]["time"].astimezone(ISTANBUL)
     names = ", ".join(e["title"] for e in group)
-    page = values_card("FX · HATIRLATMA", "Yaklaşan Veri", group, ["Önceki"],
-                       lambda e: [f"<b>{card.esc(e['previous']) or '—'}</b>"])
+    has = any(e["forecast"] for e in group)
+    page = values_card("FX · HATIRLATMA", "Yaklaşan Veri", group, (["Beklenti"] if has else []) + ["Önceki"],
+                       lambda e: ([f"<b>{cell(e['forecast'])}</b>"] if has else []) + [f"<b>{cell(e['previous'])}</b>"])
     caption = f"⏰ <b>{when:%H:%M}</b> <b>{group[0]['currency']}</b> {html.escape(names)}{TAG}"
     return card.send_card(page, caption, caption, env("FX_THREAD_ID"))
 
 
+def move(e: dict) -> str:
+    """Faiz kararlarında: sabit / artırıldı / indirildi."""
+    if "Faiz Kararı" not in e["title"] or not e["previous"]:
+        return ""
+    new, old = (float(x.replace("%", "").replace(",", ".")) for x in (e["actual"], e["previous"]))
+    return " (sabit)" if new == old else " (artırıldı)" if new > old else " (indirildi)"
+
+
 def send_result(group: list[dict]) -> bool:
-    page = values_card("FX · SONUÇ", "Veri Açıklandı", group, ["Açıklanan", "Önceki"],
-                       lambda e: [f"<b>{card.esc(e['actual'])}</b>", card.esc(e["previous"]) or "—"])
+    has = any(e["forecast"] for e in group)
+    page = values_card("FX · SONUÇ", "Veri Açıklandı", group, ["Açıklanan", *(["Beklenti"] if has else []), "Önceki"],
+                       lambda e: [f"<b>{card.esc(e['actual'])}</b>" + move(e), *([cell(e["forecast"])] if has else []), cell(e["previous"])])
     caption = f"📊 <b>{group[0]['currency']}</b> " + " · ".join(
-        f"{html.escape(e['title'])}: <b>{html.escape(e['actual'])}</b>" for e in group) + TAG
+        f"{html.escape(e['title'])}: <b>{html.escape(e['actual'])}</b>{move(e)}" for e in group) + TAG
     return card.send_card(page, caption, caption, env("FX_THREAD_ID"))
 
 
@@ -133,7 +161,7 @@ def daily(now: datetime, state: dict, events: list[dict]) -> None:
     if not 8 <= now.hour < 12 or state.get("digest") == str(today):
         return
     todays = [e for e in events if e["time"].astimezone(ISTANBUL).date() == today]
-    if not todays or photo(weekly_fx.build_day_html(today, todays, table_row, COLS),
+    if not todays or photo(draw(weekly_fx.build_day_html, today, todays),
                            f"📅 <b>Günün Önemli Verileri</b> · {today:%d.%m.%Y}{TAG}"):
         state["digest"] = str(today)
 

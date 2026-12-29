@@ -2,7 +2,7 @@
 
 ABD: BLS, BEA, Census, Fed, Çalışma Bakanlığı (DOL) · Avrupa: Eurostat, ECB
 İngiltere: ONS, BoE · Türkiye: TÜİK, TCMB
-Kurumlar piyasa beklentisi yayımlamaz; o alan boş kalır. Bir kaynak okunamazsa
+Kurumlar piyasa beklentisi yayımlamaz; yalnız Türkiye için TCMB'nin Piyasa Katılımcıları Anketi kullanılır. Bir kaynak okunamazsa
 yalnızca onun satırları eksik olur ve kaynağın adı yazdırılır.
 """
 
@@ -40,6 +40,20 @@ def text(page: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(page))
 
 
+@lru_cache(maxsize=None)
+def pdf_text(url: str, pages: int = 99) -> str:
+    import io
+    try:
+        import pypdf
+    except ImportError:
+        import subprocess, sys
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pypdf"], check=True)
+        import pypdf
+    r = requests.get(url, headers=UA, timeout=60)
+    r.raise_for_status()
+    return re.sub(r"\s+", " ", " ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(r.content)).pages[:pages]))
+
+
 def pct(value: float, digits: int = 1) -> str:
     return f"%{value:.{digits}f}".replace(".", ",").replace("%-", "-%")
 
@@ -48,9 +62,9 @@ def at(day: date, hour: int, minute: int, zone) -> datetime:
     return datetime.combine(day, time(hour, minute), zone)
 
 
-def row(when, currency, title, stars, previous, period, source, ref=None) -> dict:
+def row(when, currency, title, stars, previous, period, source, ref=None, forecast="") -> dict:
     """ref: açıklanınca yeni değeri okuyacak fonksiyonun adı ve girdileri (latest() kullanır)."""
-    return {"time": when, "currency": currency, "title": title, "stars": stars, "forecast": "",
+    return {"time": when, "currency": currency, "title": title, "stars": stars, "forecast": forecast,
             "previous": previous or "", "period": period or "", "source": source, "ref": ref}
 
 
@@ -146,16 +160,7 @@ def us_claims(start, end):
 @lru_cache(maxsize=None)
 def claims_value() -> tuple[str, str]:
     """Son haftalık bültenin ilk sayfası (PDF)."""
-    import io
-    try:
-        import pypdf
-    except ImportError:
-        import subprocess, sys
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pypdf"], check=True)
-        import pypdf
-    r = requests.get("https://www.dol.gov/ui/data.pdf", headers=UA, timeout=40)
-    r.raise_for_status()
-    page = re.sub(r"\s+", " ", pypdf.PdfReader(io.BytesIO(r.content)).pages[0].extract_text())
+    page = pdf_text("https://www.dol.gov/ui/data.pdf", 1)
     m = re.search(r"week ending ([A-Z][a-z]+ \d{1,2}), the advance figure for seasonally adjusted initial claims was ([\d,]+)", page)
     return f"{int(m.group(2).replace(',', '')) // 1000} bin", m.group(1)
 
@@ -321,9 +326,18 @@ def eur_eurostat(start, end):
 
 
 def ecb_rate() -> tuple[str, str]:
-    j = json.loads(get("https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=1&format=jsondata"))
-    obs = next(iter(j["dataSets"][0]["series"].values()))["observations"]
-    return pct(next(iter(obs.values()))[0], 2), ""
+    """Son para politikası kararındaki mevduat faizi ve karar tarihi."""
+    root, year = "https://www.ecb.europa.eu", datetime.now(FRANKFURT).year
+    for y in (year, year - 1):                   # yılın ilk kararına kadar yeni yılın sayfası boş ya da yok
+        try:
+            links = re.findall(r'href="([^"]*ecb\.mp(\d{6})[^"]*\.en\.html)"', get(f"{root}/press/govcdec/mopo/{y}/html/index_include.en.html"))
+        except requests.HTTPError:
+            links = []
+        if links:
+            link, day = max(links, key=lambda x: x[1])
+            m = re.search(r"interest rates? on the deposit facility.{0,160}?(\d+\.\d+)%", text(get(root + link if link.startswith("/") else link)))
+            return pct(float(m.group(1)), 2), day
+    return "", ""
 
 
 def eur_ecb(start, end):
@@ -332,7 +346,7 @@ def eur_ecb(start, end):
         day = date(int(y), int(m), int(d))
         when = at(day, 14, 15, FRANKFURT)
         if start <= when < end:
-            yield row(when, "EUR", "ECB Faiz Kararı", 3, *safe(ecb_rate), "ECB")
+            yield row(when, "EUR", "ECB Faiz Kararı", 3, *safe(ecb_rate), "ECB", ["ecb_rate"])
             yield row(at(day, 14, 45, FRANKFURT), "EUR", "ECB Basın Toplantısı", 3, "", "", "ECB")
 
 
@@ -359,14 +373,19 @@ def gbp_ons(start, end):
             yield row(when, "GBP", title, stars, *ons_value(path), "ONS", ["ons_value", path])
 
 
+def boe_rate() -> tuple[str, str]:
+    page = text(get("https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates"))
+    m = re.search(r"(\d{1,2} [A-Z][a-z]+ \d{4}) Bank [Rr]ate (?:\w+ ){1,3}(?:at|to) (\d+(?:\.\d+)?)%", page)
+    return pct(float(m.group(2)), 2), m.group(1)
+
+
 def gbp_boe(start, end):
     page = text(get("https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates"))
-    rate = re.search(r"Current Bank Rate (\d+(?:\.\d+)?)%", page)
     for year, block in re.findall(r"(\d{4}) (?:confirmed|provisional) dates (.*?)(?=\d{4} (?:confirmed|provisional) dates|Monetary Policy Committee Reports|$)", page):
         for d, m in re.findall(r"Thursday (\d{1,2}) ([A-Z][a-z]+)", block):
             when = at(date(int(year), EN_MONTHS[m], int(d)), 12, 0, LONDON)
             if start <= when < end:
-                yield row(when, "GBP", "BoE Faiz Kararı", 3, pct(float(rate.group(1)), 2) if rate else "", "", "BoE")
+                yield row(when, "GBP", "BoE Faiz Kararı", 3, *safe(boe_rate), "BoE", ["boe_rate"])
 
 
 # ------------------------------------------------------------------ Türkiye
@@ -396,25 +415,75 @@ def try_tuik(start, end):
     for y, m in sorted({((start + timedelta(days=n)).year, (start + timedelta(days=n)).month) for n in days}):
         when = at(tuik_cpi_day(y, m)[0], 10, 0, ISTANBUL)
         if start <= when < end:
-            yield row(when, "TRY", "TÜFE (yıllık)", 3, *safe(cpi_tr, 0), "TÜİK", ["cpi_tr", 0])
-            yield row(when, "TRY", "TÜFE (aylık)", 3, *safe(cpi_tr, 1), "TÜİK", ["cpi_tr", 1])
+            annual, monthly = cpi_forecast(when.date())
+            yield row(when, "TRY", "TÜFE (yıllık)", 3, *safe(cpi_tr, 0), "TÜİK", ["cpi_tr", 0], annual)
+            yield row(when, "TRY", "TÜFE (aylık)", 3, *safe(cpi_tr, 1), "TÜİK", ["cpi_tr", 1], monthly)
 
 
 def tcmb_rate() -> tuple[str, str]:
-    page = text(get(TCMB + "Temel+Faaliyetler/Para+Politikasi/Merkez+Bankasi+Faiz+Oranlari/1+Hafta+Repo"))
-    d, v = re.findall(r"(\d\d\.\d\d\.\d{4}) - (\d+\.\d+)", page)[-1]
-    return pct(float(v), 2), d
+    """Son 'Faiz Oranlarına İlişkin Basın Duyurusu'ndaki politika faizi ve duyuru tarihi."""
+    year = datetime.now(ISTANBUL).year
+    for y in (year, year - 1):
+        try:
+            links = re.findall(r'(?s)<a[^>]+href="([^"]*DUY\d{4}-(\d+))"[^>]*>((?:(?!</a>).)*?Faiz Oranlarına İlişkin.*?)</a>',
+                               get(TCMB + f"Duyurular/Basin/{y}"))
+        except requests.HTTPError:
+            links = []
+        if links:
+            page = text(get("https://www.tcmb.gov.tr" + max(links, key=lambda x: int(x[1]))[0]))
+            day = re.search(r"Sayı: \S+ (\d{1,2} \w+ \d{4})", page).group(1)
+            decision = re.search(r"repo ihale faiz oranını?n? (.{0,120}?)karar verm", page).group(1)
+            return pct(float(re.findall(r"yüzde (\d+(?:,\d+)?)", decision)[-1].replace(",", ".")), 2), day   # 'X'ten Y'ye' ise Y
+    return "", ""
+
+
+@lru_cache(maxsize=None)
+def tcmb_survey() -> dict:
+    """TCMB Piyasa Katılımcıları Anketi: aylık TÜFE (3 ay), yıl sonu TÜFE, sonraki 3 toplantı için politika faizi."""
+    page = get(TCMB + "Istatistikler/Egilim+Anketleri/Piyasa+Katilimcilari+Anketi")
+    link = html.unescape(re.search(r'href="([^"]*PKA_Rapor\.pdf[^"]*)"', page).group(1))
+    body = pdf_text("https://www.tcmb.gov.tr" + link if link.startswith("/") else link)
+    number = r"(-?\d+,\d+)"
+    month, year = re.search(r"(\d{4}) yılı (\w+) ayı Piyasa Katılımcıları Anketi", body).group(2, 1)
+    d, m, y = re.search(r"(\d{1,2}) (\w+) (\d{4}) tarihleri arasında uygulan", body).groups()
+    cpi = re.search(r"Tüketici enflasyonu beklentiniz nedir\? \(%\) " + " ".join([number] * 4), body).groups()
+    rate = re.search(r"İlk Toplantı İkinci Toplantı Üçüncü Toplantı .*?" + " ".join([number] * 3), body).groups()
+    return {"month": (int(year), TR_MONTHS[month]), "end": date(int(y), TR_MONTHS[m], int(d)), "cpi": cpi, "rate": rate}
+
+
+def cpi_forecast(release: date) -> tuple[str, str]:
+    """(yıllık, aylık) beklenti; veri bir önceki aya aittir. Yıllık beklenti yalnız aralık verisi için var."""
+    try:
+        survey = tcmb_survey()
+        last = release.replace(day=1) - timedelta(days=1)
+        ahead = (last.year - survey["month"][0]) * 12 + last.month - survey["month"][1]
+        monthly = "%" + survey["cpi"][ahead] if 0 <= ahead <= 2 else ""
+        return ("%" + survey["cpi"][3] if last.month == 12 and last.year == survey["month"][0] else ""), monthly.replace("%-", "-%")
+    except Exception as exc:
+        print(f"TCMB anketi okunamadı ({type(exc).__name__}: {str(exc)[:80]})")
+        return "", ""
+
+
+def rate_forecast(day: date, meetings: list[date]) -> str:
+    try:
+        survey = tcmb_survey()
+        order = [m for m in sorted(meetings) if m >= survey["end"]].index(day)
+        return "%" + survey["rate"][order] if order <= 2 else ""
+    except Exception as exc:
+        print(f"TCMB anketi (faiz) kullanılamadı ({type(exc).__name__}: {str(exc)[:80]})")
+        return ""
 
 
 def try_tcmb(start, end):
-    for y in {start.year, end.year}:
-        page = text(get(TCMB + f"Temel+Faaliyetler/Para+Politikasi/PPK/{y}"))
-        block = page.split("Toplantı Özeti", 1)[-1]
+    meetings = []
+    for y in sorted({start.year - 1, start.year, end.year}):
+        block = text(get(TCMB + f"Temel+Faaliyetler/Para+Politikasi/PPK/{y}")).split("Toplantı Özeti", 1)[-1]
         found = [date(int(c), TR_MONTHS[b], int(a)) for a, b, c in re.findall(r"(\d{1,2}) (\w+) (\d{4})", block) if b in TR_MONTHS]
-        for day in found[::2]:                    # tarihler çift gelir: karar, özet
-            when = at(day, 14, 0, ISTANBUL)
-            if start <= when < end:
-                yield row(when, "TRY", "TCMB Faiz Kararı", 3, *safe(tcmb_rate), "TCMB")
+        meetings += found[::2]                          # tarihler çift gelir: karar, özet
+    for day in meetings:
+        when = at(day, 14, 0, ISTANBUL)
+        if start <= when < end:
+            yield row(when, "TRY", "TCMB Faiz Kararı", 3, *safe(tcmb_rate), "TCMB", ["tcmb_rate"], rate_forecast(day, meetings))
 
 
 # ------------------------------------------------------------------ Toplama
@@ -429,7 +498,8 @@ def safe(fn, *args) -> tuple[str, str]:
 
 def latest(ref: list) -> tuple[str, str]:
     """Bir verinin şu an yayımlı olan son değeri ve dönemi."""
-    allowed = {f.__name__: f for f in (bls, claims_value, bea_value, census_value, fed_rate, fed_ip, eurostat_value, ons_value, cpi_tr)}
+    allowed = {f.__name__: f for f in (bls, claims_value, bea_value, census_value, fed_rate, fed_ip, eurostat_value, ons_value, cpi_tr,
+                                         ecb_rate, boe_rate, tcmb_rate)}
     return safe(allowed[ref[0]], *ref[1:])
 
 
