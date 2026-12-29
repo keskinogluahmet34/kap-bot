@@ -1,0 +1,39 @@
+name: Resmi kaynak testi
+on:
+  push:
+    branches: [claude/haftalik-takvim]
+    paths: [.github/workflows/tek_sefer.yml]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'P'
+          import urllib.request,re
+          UA={"User-Agent":"Mozilla/5.0 (compatible; kap-bot)","Accept":"*/*"}
+          S={"BLS takvim":"https://www.bls.gov/schedule/news_release/bls.ics",
+          "BLS API issizlik":"https://api.bls.gov/publicAPI/v1/timeseries/data/LNS14000000",
+          "BLS API TUFE":"https://api.bls.gov/publicAPI/v1/timeseries/data/CUSR0000SA0",
+          "BEA takvim":"https://apps.bea.gov/API/signup/release_dates.json",
+          "BEA sayfa":"https://www.bea.gov/news/schedule",
+          "Fed takvim":"https://www.federalreserve.gov/json/calendar.json",
+          "Fed para pol RSS":"https://www.federalreserve.gov/feeds/press_monetary.xml",
+          "DOL haftalik basvuru":"https://www.dol.gov/ui/data.pdf",
+          "DOL oui":"https://oui.doleta.gov/unemploy/claims.asp",
+          "Census takvim":"https://www.census.gov/economic-indicators/calendar-listview.html",
+          "ECB takvim":"https://www.ecb.europa.eu/press/calendars/weekly/html/index.en.html",
+          "ECB RSS":"https://www.ecb.europa.eu/rss/press.html",
+          "Eurostat takvim":"https://ec.europa.eu/eurostat/news/release-calendar",
+          "TUIK takvim":"https://veriportali.tuik.gov.tr/tr/calendar",
+          "TUIK ana":"https://data.tuik.gov.tr/Kurumsal/Veri_Takvimi",
+          "TCMB PPK":"https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Temel+Faaliyetler/Para+Politikasi/PPK",
+          "EVDS":"https://evds3.tcmb.gov.tr/",
+          "BoE takvim":"https://www.bankofengland.co.uk/news/upcoming",
+          "ONS takvim":"https://www.ons.gov.uk/releasecalendar?rss"}
+          for n,u in S.items():
+              try:
+                  r=urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=25);b=r.read()
+                  t=re.sub(r"\s+"," ",re.sub(r"(?s)<script.*?</script>|<style.*?</style>|<[^>]+>"," ",b[:400000].decode("utf-8","replace")))
+                  print("SONUC",n,r.status,len(b),"|",t[:230])
+              except Exception as e: print("SONUC",n,"HATA",str(e)[:80])
+          P
