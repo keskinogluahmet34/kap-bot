@@ -40,7 +40,8 @@ DEFAULT = ("Sohbet", 14)
 
 
 def low(text: str) -> str:
-    return text.replace("I", "ı").replace("İ", "i").lower()
+    """Küçük harf; ı/i ayrımı kaldırılır (BIST, BITCOIN, FAIZ gibi yazımlar da tutsun)."""
+    return text.replace("İ", "i").lower().replace("ı", "i")
 
 
 def route(text: str) -> tuple[str, int, str]:
@@ -54,7 +55,7 @@ def route(text: str) -> tuple[str, int, str]:
     words = low(clean)
     for name, thread, keys in TOPICS:
         for k in keys:
-            if re.search(rf"(?<![a-zçğıöşü]){re.escape(k)}(?:['’][a-zçğıöşü]+)?(?![a-zçğıöşü])", words):
+            if re.search(rf"(?<![a-zçğıöşü]){re.escape(low(k))}(?:['’][a-zçğıöşü]+)?(?![a-zçğıöşü])", words):
                 return name, thread, k
     return (*DEFAULT, "")
 
