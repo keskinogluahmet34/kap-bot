@@ -1,5 +1,5 @@
 {
-  "last_index": 1718950,
+  "last_index": 1718951,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -122,6 +122,12 @@
       "code": "ECZYT",
       "index": 1718942,
       "text": "EİS Eczacıbaşı İlaç, Sınai ve Finansal Yatırımlar Sanayi ve Ticaret A.Ş. Pay Alımı Hakkında "
+    },
+    {
+      "kind": "debt",
+      "code": "EKGYO",
+      "index": 1718951,
+      "text": "Yurtiçi Kira Sertifikası İhracı Nitelikli Yatırımcıya Satışın Tamamlanması Hk."
     }
   ],
   "digest_date": "2026-12-29"
