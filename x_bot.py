@@ -1,6 +1,7 @@
 """Bobo'nun X paylaşımlarının bağlantısını ilgili konuya gönderir (resmi X API, okunan gönderi başına ücretli).
 
-DENEME: LIVE False iken yalnızca kendi grubumuza gider ve hangi konuya gideceğini yazar.
+Yeni paylaşımlar HACİM STRATEJİ grubundaki ilgili konuya gider. İlk çalışmada eski gönderiler
+paylaşılmaz; yalnızca konu ayrımı listesi kendi grubumuza gelir.
 Yalnızca bağlantı paylaşılır, metin kopyalanmaz. Yanıtlar ve yeniden paylaşımlar alınmaz.
 
 Ayarlar:
@@ -19,7 +20,7 @@ import requests
 from common import ISTANBUL, SEND_DELAY, env, load_state, save_state
 
 STATE = "state_x.json"
-LIVE = False
+LIVE = True                   # False: yalnız kendi grubumuza, konu adını yazarak
 ACCOUNT = "kanali2263"
 TRIAL_THREAD = "3"            # kendi grubumuzdaki deneme konusu
 FIRST_COUNT = 50              # ilk çalışmada konu ayrımını görmek için okunacak gönderi
@@ -115,6 +116,9 @@ def main() -> None:
             send(env("CHAT_ID", required=True), TRIAL_THREAD, "🧪 <b>X konu ayrımı denemesi</b>\n" + "\n".join(lines[n:n + 25]))
         return
     chat = env("FX_EXTRA").split(",")[0].strip().rpartition(":")[0] if LIVE else env("CHAT_ID", required=True)
+    if not chat:
+        print("FX_EXTRA yok, X paylaşımı gönderilemedi.")
+        return
     for p in posts:
         name, thread, _ = route(full(p))
         text = f'<a href="{url(p)}">Bobo X’te paylaştı</a>'
