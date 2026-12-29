@@ -171,7 +171,7 @@ def holiday_names(events: list[dict]) -> str:
     return ", ".join(dict.fromkeys(names))
 
 
-def build_html(monday: date, events: list[dict]) -> str:
+def build_html(monday: date, events: list[dict], row=event_row, cols=("Beklenti", "Önceki")) -> str:
     friday = monday + timedelta(days=4)
     rows = ""
     for n in range(5):
@@ -187,24 +187,24 @@ def build_html(monday: date, events: list[dict]) -> str:
         if not todays and not off and (day.month, day.day) != (1, 1):
             rows += "<tr><td colspan=5 class=none>Öne çıkan veri yok</td></tr>"
         for e in todays:
-            rows += event_row(e, e["stars"] >= 3)
+            rows += row(e, e["stars"] >= 3)
     year = str(monday.year) if monday.year == friday.year else f"{monday.year}–{friday.year}"
     if monday.month == friday.month:
         span = f"{monday.day} – {friday.day} {upper_tr(MONTHS[friday.month])}"
     else:
         span = f"{monday.day} {upper_tr(MONTHS[monday.month])} – {friday.day} {upper_tr(MONTHS[friday.month])}"
-    return page_html("Haftalık Veri Takvimi", span, year, rows, "<i>★</i>&nbsp; Önemli veri &nbsp;·&nbsp; Saatler TSİ’dir")
+    return page_html("Haftalık Veri Takvimi", span, year, rows, "<i>★</i>&nbsp; Önemli veri &nbsp;·&nbsp; Saatler TSİ’dir", cols)
 
 
-def build_day_html(day: date, events: list[dict]) -> str:
+def build_day_html(day: date, events: list[dict], row=event_row, cols=("Beklenti", "Önceki")) -> str:
     """Sabah 08:00'deki günlük önemli veriler tablosu."""
-    rows = "".join(event_row(e, True) for e in sorted(events, key=lambda e: e["time"]))
+    rows = "".join(row(e, True) for e in sorted(events, key=lambda e: e["time"]))
     span = f"{day.day} {upper_tr(MONTHS[day.month])} {day.year}"
     name = (DAYS + ["CUMARTESİ", "PAZAR"])[day.weekday()]
-    return page_html("Günün Önemli Verileri", span, name, rows, "<i>★</i>&nbsp; Önemli veri &nbsp;·&nbsp; Saatler TSİ’dir")
+    return page_html("Günün Önemli Verileri", span, name, rows, "<i>★</i>&nbsp; Önemli veri &nbsp;·&nbsp; Saatler TSİ’dir", cols)
 
 
-def page_html(title: str, span: str, right: str, rows: str, note: str) -> str:
+def page_html(title: str, span: str, right: str, rows: str, note: str, cols=("Beklenti", "Önceki")) -> str:
     from card import DISCLAIMER
     assets = (BASE_DIR / "assets").resolve().as_uri()
     fonts = "".join(f"@font-face{{font-family:Inter;font-weight:{w};src:url({assets}/Inter-{f}.otf)}}"
@@ -223,7 +223,7 @@ td{{padding:12px 18px;border-bottom:2px solid #e8eaee}}.n{{font-weight:600}}.c{{
 .none{{color:#4b5361}}.imp td{{background:#f5e9d0}}td i,.note i{{font-style:normal;color:#a97f22;font-size:27px}}
 .note{{font-size:23px;line-height:1.5;margin:26px 0 0}}.f{{background:#0e151d;color:#d9ae55;text-align:center;font-weight:700;font-size:36px;padding:26px}}</style>
 <div class=p><div class=top><div class=h><img src="{assets}/logo.png"><div><div class=k>FX &amp; EKONOMİ</div><div class=l></div><h1>{title}</h1><div class=d>{span}<em>{right}</em></div></div></div></div>
-<table><tr><th>Saat<th>Para<th>Veri<th class=c>Beklenti<th class=c>Önceki</tr>{rows}</table>
+<table><tr><th>Saat<th>Para<th>Veri<th class=c>{cols[0]}<th class=c>{cols[1]}</tr>{rows}</table>
 <p class=note>{note} &nbsp;·&nbsp; {DISCLAIMER}</p></div><div class=f>Hacim Bizimle Güzeldir 💫</div></html>"""
 
 
