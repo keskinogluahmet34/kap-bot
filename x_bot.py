@@ -27,7 +27,8 @@ TRIAL_THREAD = "3"            # kendi grubumuzdaki deneme konusu
 FIRST_COUNT = 50              # ilk çalışmada konu ayrımını görmek için okunacak gönderi
 DAILY_LIMIT = 100             # bir günde okunacak en çok gönderi (yaklaşık 0,50 dolar)
 
-STOCKS = {"KGYO": 612, "MARMR": 834, "RTALB": 1590, "FONET": 2684, "RODRG": 3601, "ODINE": 5031, "CRDFA": 6291,
+STOCKS = {"SEKUR": 165, "KARTN": 6393, "YAPRK": 6424, "ISVEA": 6431,
+          "KGYO": 612, "MARMR": 834, "RTALB": 1590, "FONET": 2684, "RODRG": 3601, "ODINE": 5031, "CRDFA": 6291,
           "PRDGS": 6414, "GUNDG": 6463, "HURGZ": 6470, "MAGEN": 6494, "BIGTK": 6548}      # 29.12.2026 listesi
 # (konu adı, numara, kelimeler) — ilk uyan kazanır; hiçbiri uymazsa Sohbet
 TOPICS = [
