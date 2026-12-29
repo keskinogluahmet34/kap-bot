@@ -1,5 +1,5 @@
 {
-  "digest_date": "2026-12-28",
+  "digest_date": "2026-12-29",
   "ff_high": [
     {
       "key": "ff202612301900|USD|FOMC Meeting Minutes",
@@ -10,7 +10,7 @@
       "previous": ""
     }
   ],
-  "ff_high_fetched": "2026-12-29T04:01:05.242659+00:00",
+  "ff_high_fetched": "2026-12-29T05:01:21.983992+00:00",
   "inv_high": [
     {
       "id": "inv564069",
