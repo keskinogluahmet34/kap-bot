@@ -1,5 +1,5 @@
 {
-  "last_index": 1719328,
+  "last_index": 1719336,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -181,6 +181,12 @@
       "code": "YKBNK",
       "index": 1719327,
       "text": "Yurtdışında borçlanma aracı ihracının tamamlanması"
+    },
+    {
+      "kind": "license",
+      "code": "ENERY",
+      "index": 1719336,
+      "text": "Bağlı Ortaklık Lisans Genişlemesi Hk."
     }
   ],
   "digest_date": "2026-12-29"
