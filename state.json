@@ -1,5 +1,5 @@
 {
-  "last_index": 1719011,
+  "last_index": 1719014,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -133,6 +133,18 @@
       "code": "EKGYO",
       "index": 1718951,
       "text": "Yurtiçi Kira Sertifikası İhracı Nitelikli Yatırımcıya Satışın Tamamlanması Hk."
+    },
+    {
+      "kind": "insider",
+      "code": "ENKAI",
+      "index": 1719013,
+      "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "insider",
+      "code": "EREGL",
+      "index": 1719014,
+      "text": "Pay Alım Satım Bildirimi"
     }
   ],
   "digest_date": "2026-12-29"
