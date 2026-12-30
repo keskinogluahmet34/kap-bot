@@ -1,5 +1,5 @@
 {
-  "last_index": 1719046,
+  "last_index": 1719057,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -157,6 +157,12 @@
       "code": "HEKTS",
       "index": 1719022,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "debt",
+      "code": "AKBNK",
+      "index": 1719057,
+      "text": "Nitelikli Yatırımcılara Yapılan Tahvil İhracı"
     }
   ],
   "digest_date": "2026-12-29"
