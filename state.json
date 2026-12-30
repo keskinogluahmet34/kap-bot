@@ -1,5 +1,5 @@
 {
-  "last_index": 1719428,
+  "last_index": 1719444,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -199,6 +199,18 @@
       "code": "GLYHO",
       "index": 1719341,
       "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
+    },
+    {
+      "kind": "debt",
+      "code": "ALBRK",
+      "index": 1719442,
+      "text": "Yurt İçi Kira Sertifikası İhraç Tavanına İlişkin SPK Başvurusu Hk."
+    },
+    {
+      "kind": "rating",
+      "code": "GLYHO",
+      "index": 1719444,
+      "text": "JCR Eurasia Rating derecelendirme notu hk."
     }
   ],
   "digest_date": "2026-12-29"
