@@ -1,5 +1,5 @@
 {
-  "last_index": 1719336,
+  "last_index": 1719346,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -187,6 +187,18 @@
       "code": "ENERY",
       "index": 1719336,
       "text": "Bağlı Ortaklık Lisans Genişlemesi Hk."
+    },
+    {
+      "kind": "license",
+      "code": "AHGAZ",
+      "index": 1719337,
+      "text": "Dolaylı Bağlı Ortaklık Lisans Genişlemesi Hk."
+    },
+    {
+      "kind": "rating",
+      "code": "GLYHO",
+      "index": 1719341,
+      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
     }
   ],
   "digest_date": "2026-12-29"
