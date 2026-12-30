@@ -197,7 +197,7 @@ def main(now: datetime | None = None) -> None:
         if reserves_ready(state.get("rezerv", ""), now) and (d := reserves(state.get("rezerv", ""))):
             day = date.fromisoformat(d["period"])
             d["net"] = net_reserves(day)
-            if not d["net"] and env("EVDS_API_KEY") and now < fx.at(day + timedelta(days=13), 15, 0, ISTANBUL):
+            if not d["net"] and env("EVDS_API_KEY") and now < fx.at(day + timedelta(days=6), 15, 0, ISTANBUL):
                 print("Net rezerv henüz yok, 15:00'e kadar bekleniyor.")
                 return
             handle("rezerv", d["period"], NEWS_THREAD, lambda: reserves_message(d))
