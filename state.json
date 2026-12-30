@@ -1,5 +1,5 @@
 {
-  "last_index": 1719522,
+  "last_index": 1719527,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -211,6 +211,12 @@
       "code": "GLYHO",
       "index": 1719444,
       "text": "JCR Eurasia Rating derecelendirme notu hk."
+    },
+    {
+      "kind": "insider",
+      "code": "TURSG",
+      "index": 1719524,
+      "text": "Pay Alım Satım Bildirimi"
     }
   ],
   "digest_date": "2026-12-29"
