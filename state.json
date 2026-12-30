@@ -1,5 +1,5 @@
 {
-  "last_index": 1719612,
+  "last_index": 1719653,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -222,6 +222,36 @@
       "code": "TURSG",
       "index": 1719524,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "debt",
+      "code": "ISCTR",
+      "index": 1719619,
+      "text": "Yurtiçi Borçlanma Aracı ve Yapılandırılmış Borçlanma Aracı İhraç Tavanı SPK Onayı "
+    },
+    {
+      "kind": "debt",
+      "code": "ISCTR",
+      "index": 1719621,
+      "text": "Yurtiçinde Yapılandırılmış Borçlanma Aracı İhraç Limiti SPK Onayı"
+    },
+    {
+      "kind": "debt",
+      "code": "YKBNK",
+      "index": 1719630,
+      "text": "Nitelikli yatırımcılara borçlanma aracı ihracı"
+    },
+    {
+      "kind": "rating",
+      "code": "GARAN",
+      "index": 1719632,
+      "text": "KREDİ DERECELENDİRME BİLDİRİMİ"
+    },
+    {
+      "kind": "insider",
+      "code": "RYSAS",
+      "index": 1719646,
+      "text": "RYGYO Pay Alım Bildirimi"
     }
   ],
   "digest_date": "2026-12-29"
