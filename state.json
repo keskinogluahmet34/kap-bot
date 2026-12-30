@@ -1,5 +1,5 @@
 {
-  "last_index": 1719728,
+  "last_index": 1719735,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -126,6 +126,19 @@
     ]
   },
   "fin_queue": [],
-  "digest": [],
+  "digest": [
+    {
+      "kind": "license",
+      "code": "EKGYO",
+      "index": 1719730,
+      "text": "İstanbul Eyüpsultan Kemerburgaz 3. Etap Yapı Ruhsatı Alınması"
+    },
+    {
+      "kind": "invest",
+      "code": "ECILC",
+      "index": 1719734,
+      "text": "Bağlı Ortaklığımız Gensenta İlaç Sanayi ve Ticaret A.Ş.'nin Yatırımına İlişkin Güncel Bilgi"
+    }
+  ],
   "digest_date": "2026-12-30"
 }
