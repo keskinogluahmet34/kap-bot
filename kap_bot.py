@@ -2,20 +2,14 @@
 
 Yalnızca BIST 100 şirketleri izlenir (WATCHLIST verilirse onlar da eklenir).
 
-🔴 Anında gönderilenler
+🔴 Anında gönderilenler (30.12.2026'da sadeleştirildi)
   - Bedelli / bedelsiz / tahsisli sermaye artırımı
-  - Temettü (kâr payı) kararları, pay geri alım PROGRAMI (günlük işlem raporları hariç)
   - Yeni iş / sözleşme / ihale: tutarı, şirketin son yıllık cirosunun %10'u ve üzeri olanlar
     (tutar ya da ciro bulunamazsa gönderilmez)
-  - Birleşme, satın alma (iştirak edinimi), varlık satışı
-  - Yönetim kontrolü değişimi, pay alım teklifi
-  - Konkordato, iflas, temerrüt, para cezası, üretimin/faaliyetin durması
-  - İşlem sırası kapatma ve Borsa tedbirleri (brüt takas, tek fiyat vb.)
-  - Bilançolar (satışlar ve net kâr, geçen yılın aynı dönemiyle karşılaştırmalı)
-🟡 Gün sonunda tek mesaj (KAP_DIGEST_TIME, varsayılan 18:30)
-  - Ortak / yönetici pay alım satımları, yatırım ve teşvik haberleri,
-    kredi notu, borçlanma aracı ihraçları
-⚪ Diğer her şey gönderilmez (devre kesici, piyasa yapıcılığı, varant, genel kurul,
+🟡 Gün sonunda özet (KAP_DIGEST_TIME, varsayılan 18:30)
+  - Bilançolar, temettü, geri alım programı, Borsa tedbiri, konkordato, yönetim değişikliği gibi önemli olaylar
+  - Yatırım ve teşvik, lisans, kredi, dava, kredi notu, endeks, borçlanma aracı ihraçları
+⚪ Diğer her şey gönderilmez (ortak / yönetici pay alım satımları, birleşme / satın alma, devre kesici, piyasa yapıcılığı, varant, genel kurul,
   kupon ödemeleri, "fiyat hareketine ilişkin bilgimiz yoktur" açıklamaları ...)
 
 Aynı çalıştırmada aynı şirketten gelen anlık bildirimler tek mesajda birleştirilir.
@@ -62,6 +56,8 @@ MAX_PER_RUN = 40
 NEW_BIZ_MIN_RATIO = 0.10        # yeni iş tutarı / yıllık ciro
 FIN_WAIT_HOURS = 6              # bilanço rakamları gelmezse bu kadar bekledikten sonra rakamsız gönder
 DIGEST_KEEP = 300
+INSTANT_LABELS = {"💰 Sermaye artırımı"}                 # yeni iş (newbiz) dışında anında gidenler
+DROPPED = {"🏢 Birleşme / satın alma / satış", "insider"}  # hiç gönderilmeyenler
 
 # Borsa İstanbul / KAP'ın 1 Aralık 2026'daki BIST 100 listesi (siteye ulaşılamazsa yedek)
 BIST100_FALLBACK = (
@@ -432,24 +428,18 @@ def pct(cur, prev) -> str:
     return f" (%{(cur / prev - 1) * 100:+.0f})".replace(".", ",")
 
 
-def fin_message(item: dict, data: dict | None) -> str:
+def fin_line(item: dict, data: dict | None) -> str:
+    """Gün sonu özetindeki bilanço satırı."""
     y, m = item["year"], item["month"]
-    names = {3: "3 Aylık", 6: "6 Aylık", 9: "9 Aylık", 12: "Yıllık"}
-    lines = [f"📊 <b>{esc(item['code'])}</b> — {esc(item['title'])}",
-             f"<b>{names.get(m, '')} {y} bilançosu açıklandı</b>"]
-    if data:
-        cur, prev = data.get((y, m)) or {}, data.get((y - 1, m)) or {}
-        lines.append(f"Satışlar: {fmt_tl(cur.get('sales'))} · geçen yıl {fmt_tl(prev.get('sales'))}"
-                     f"{pct(cur.get('sales'), prev.get('sales'))}")
-        lines.append(f"Net kâr: {fmt_tl(cur.get('profit'))} · geçen yıl {fmt_tl(prev.get('profit'))}"
-                     f"{pct(cur.get('profit'), prev.get('profit'))}")
-    else:
-        lines.append("<i>Rakamlar henüz veri sağlayıcıda yok.</i>")
-    lines.append(f'<a href="{link(item["index"])}">KAP\'ta aç</a>')
-    return "\n".join(lines)
+    name = f"{ {3: '3 aylık', 6: '6 aylık', 9: '9 aylık', 12: 'Yıllık'}.get(m, '')} {y}"
+    if not data:
+        return f"{name} bilançosu açıklandı"
+    cur, prev = data.get((y, m)) or {}, data.get((y - 1, m)) or {}
+    return name + ": " + ", ".join(f"{title} {fmt_tl(cur.get(k))}{pct(cur.get(k), prev.get(k))}"
+                                   for title, k in (("satış", "sales"), ("net kâr", "profit")))
 
 
-DIGEST_TITLES = {"insider": "👤 Ortak / yönetici alım satımları", "invest": "🏭 Yatırım ve teşvik",
+DIGEST_TITLES = {"important": "❗ Önemli olaylar", "fin": "📊 Bilançolar", "invest": "🏭 Yatırım ve teşvik",
                  "license": "📜 Lisans / izin", "credit": "🏦 Kredi", "lawsuit": "⚖️ Dava",
                  "rating": "⭐ Kredi notu", "index": "📈 Endeks değişiklikleri",
                  "debt": "💵 Borçlanma ihraçları"}
@@ -474,25 +464,6 @@ def instant_card(code: str, items: list[tuple[dict, str, str]]) -> tuple[str, st
     labels = ", ".join(dict.fromkeys(l for _, l, _ in items))
     page = card.page("KAP HABERİ", "Şirket Bildirimi", code, items[0][0].get("kapTitle") or "", body)
     return page, f"🔴 <b>{esc(code)}</b> · {esc(labels)[:300]}\n{links}"
-
-
-def fin_card(item: dict, data: dict | None) -> tuple[str, str]:
-    y, m = item["year"], item["month"]
-    name = f"{ {3: '3 Aylık', 6: '6 Aylık', 9: '9 Aylık', 12: 'Yıllık'}.get(m, '')} {y}"
-    if data:
-        cur, prev = data.get((y, m)) or {}, data.get((y - 1, m)) or {}
-
-        def line(title: str, key: str) -> list[str]:
-            a, b = cur.get(key), prev.get(key)
-            change = pct(a, b).strip(" ()").replace("%+", "+%").replace("%-", "-%")
-            css = "" if a is None or b is None else "up" if a > b else "down" if a < b else ""
-            return [title, f"<b>{esc(fmt_tl(a))}</b>", esc(fmt_tl(b)), f"<span class='{css}'>{esc(change) or '—'}</span>"]
-
-        body = card.table(["", str(y), str(y - 1), "Değişim"], [line("Satışlar", "sales"), line("Net kâr", "profit")])
-    else:
-        body = "<p class=sub>Rakamlar henüz veri sağlayıcıda yok.</p>"
-    page = card.page("KAP · BİLANÇO", f"{name} Bilançosu", item["code"], item["title"], body)
-    return page, f'📊 <b>{esc(item["code"])}</b> · {name} bilançosu\n<a href="{link(item["index"])}">KAP\'ta aç</a>'
 
 
 DIGEST_PER_CARD = 18     # telefonda okunur kalsın diye uzun özet birkaç görsele bölünür
@@ -624,7 +595,11 @@ def main() -> None:
             continue
         code = mine[0]
         kind, label = classify(row) if not show_all else ("instant", "📢 Bildirim")
-        if kind == "skip":
+        if kind == "skip" or (label in DROPPED and not show_all):
+            continue
+        if kind == "instant" and label not in INSTANT_LABELS and not show_all:
+            digest.append({"kind": "important", "code": code, "index": row["disclosureIndex"],
+                           "text": f"{label.split(' ', 1)[1]}: {row.get('summary') or row.get('subject') or ''}"})
             continue
         if kind == "fin":
             period = int(row.get("period") or 0)
@@ -655,7 +630,7 @@ def main() -> None:
         if card.send_card(*instant_card(code, items), text[:4000], thread_id):
             sent += 1
 
-    # Bilançolar: rakamlar veri sağlayıcıya düşünce gönderilir
+    # Bilançolar: rakamlar veri sağlayıcıya düşünce gün sonu özetine eklenir
     remaining = []
     for item in fin_queue:
         data = None
@@ -668,9 +643,8 @@ def main() -> None:
             print(f"{item['code']}: bilanço rakamları okunamadı: {exc}")
         waited = (now() - datetime.fromisoformat(item["since"])).total_seconds() / 3600
         if data or waited >= FIN_WAIT_HOURS:
-            if card.send_card(*fin_card(item, data), fin_message(item, data), thread_id):
-                sent += 1
-                continue
+            digest.append({"kind": "fin", "code": item["code"], "index": item["index"], "text": fin_line(item, data)})
+            continue
         remaining.append(item)
     state["fin_queue"] = remaining[-200:]
 
