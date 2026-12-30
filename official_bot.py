@@ -19,10 +19,24 @@ import weekly_fx
 from common import ISTANBUL, env, load_state, save_state
 
 STATE = "state_official.json"
-SURVEY = "Beklenti: TCMB Piyasa Katılımcıları Anketi"
+FORECASTS = "beklenti.json"           # elle girilen beklentiler: {"2027-01-08|USD|İşsizlik Oranı": "%4,1"}
 TAG = " · <i>deneme, resmi kaynak</i>"
 REFRESH = timedelta(hours=6)          # BLS günlük sorgu sınırı düşük
 GIVE_UP = timedelta(hours=6)          # sonuç bu kadar süre beklenir
+
+
+def add_forecasts(events: list[dict]) -> list[dict]:
+    """Beklentisi boş verilere, haftalık olarak elle girilen beklentiyi ekler."""
+    manual = load_state(FORECASTS)
+    for e in events:
+        if not e["forecast"]:
+            e["forecast"] = manual.get(f"{e['time'].astimezone(ISTANBUL):%Y-%m-%d}|{e['currency']}|{e['title']}", "")
+    return events
+
+
+def survey_note(events: list[dict]) -> str:
+    kinds = {e["currency"] == "TRY" for e in events if e["forecast"]}
+    return "Beklenti: " + " · ".join((["TCMB anketi"] if True in kinds else []) + (["piyasa ortalaması"] if False in kinds else []))
 
 
 def cell(value: str) -> str:
@@ -44,7 +58,7 @@ def draw(builder, day, events: list[dict]) -> str:
                    ("Beklenti<th class=c>Önceki" if has else "Önceki", "Kaynak"))
     if has:
         page = page.replace("</style>", "td,th{padding-left:11px!important;padding-right:11px!important}</style>", 1)
-        page = page.replace("colspan=5", "colspan=6").replace("Saatler TSİ’dir", f"Saatler TSİ’dir &nbsp;·&nbsp; {SURVEY}")
+        page = page.replace("colspan=5", "colspan=6").replace("Saatler TSİ’dir", f"Saatler TSİ’dir &nbsp;·&nbsp; {survey_note(events)}")
     return page
 
 
@@ -82,6 +96,7 @@ def weekly(now: datetime, state: dict) -> None:
     if not events or (failed and now.hour == 21 and now.minute < 30):
         print(f"Haftalık tablo bekletiliyor, okunamayan: {failed}")
         return
+    add_forecasts(events)
     friday = monday + timedelta(days=4)
     caption = (f"📅 <b>Haftalık Veri Takvimi</b> · {monday.day} {weekly_fx.MONTHS[monday.month]}"
                f" – {friday.day} {weekly_fx.MONTHS[friday.month]}{TAG}")
@@ -125,7 +140,7 @@ def values_card(kicker: str, title: str, group: list[dict], cols: list[str], cel
     rows = [[f"<b>{card.esc(e['title'])}</b>", *cells(e)] for e in group]
     note = f"Kaynak: {', '.join(dict.fromkeys(e['source'] for e in group))}"
     if any(e["forecast"] for e in group):
-        note += f" · {SURVEY}"
+        note += f" · {survey_note(group)}"
     return card.page(kicker, title, group[0]["currency"], f"{when:%d.%m.%Y} · {when:%H:%M} TSİ",
                      card.table(["Veri", *cols], rows, first_bold=False), note=note)
 
@@ -179,7 +194,7 @@ def main(now: datetime | None = None) -> None:
     refresh(now, state)
     save_state(STATE, state)
     events = sorted((unpack(e) for e in state["events"].values()), key=lambda e: e["time"])
-    events = [e for e in events if e["stars"] >= 3]
+    events = add_forecasts([e for e in events if e["stars"] >= 3])
     daily(now, state, events)
     save_state(STATE, state)                     # sonraki adım çökerse aynı mesaj tekrar gitmesin
 
