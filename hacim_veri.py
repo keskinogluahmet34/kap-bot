@@ -2,6 +2,7 @@
 
 - ABD ham petrol stokları (EIA)             -> FX konusu
 - TCMB rezervleri, faiz kararı ve enflasyon -> Piyasa Yorumu konusu (tek büyük rakamlı kart)
+- Gün sonu kapanışı: rakamlar elle kapanis.json'a yazılır  -> Piyasa Yorumu konusu
 Net rezerv TCMB EVDS'den okunur (EVDS_API_KEY; yoksa ya da okunamazsa kart net rezerv satırı olmadan gider).
 Grup numarası FX_EXTRA'dan okunur. İlk çalışmada yayındaki son veri "gönderilmiş" sayılır.
 """
@@ -232,6 +233,24 @@ def rate_message(e: dict) -> tuple[str, str]:
                   + (f" · Beklenti {html.escape(e['forecast'])}" if e["forecast"] else "") + f" · Önceki {html.escape(e['previous'])}")
 
 
+# ------------------------------------------------------------------ Gün sonu kapanışı (rakamlar elle girilir)
+
+CLOSING = "kapanis.json"   # {"tarih": "2026-12-31", "puan": "11.475,92", "degisim": "3,92", "dolar": "51,68", "cikan": 98, "dusen": 2}
+
+
+def closing_message(d: dict) -> tuple[str, str]:
+    day, change = date.fromisoformat(d["tarih"]), str(d["degisim"]).strip().lstrip("+")
+    value = float(change.replace(",", "."))
+    title = "BIST 100 günü " + ("yükselişle" if value > 0 else "düşüşle" if value < 0 else "yatay") + " tamamladı"
+    shown = ("-" if value < 0 else "") + "%" + change.lstrip("-")
+    count = f"; {d['cikan']} hisse yükseldi, {d['dusen']} hisse düştü" if d.get("cikan") is not None and d.get("dusen") is not None else ""
+    rate, rate_day = fx.safe(fx.tcmb_rate)
+    page = poster(day, title, shown, f"Endeks {d['puan']} puandan kapandı{count}.",
+                  [("BIST 100", d["puan"], f"puan · {tr_date(day)}"), ("Dolar/TL", d.get("dolar", ""), tr_date(day)),
+                   ("Politika faizi", rate, "TCMB · " + rate_day.rsplit(" ", 1)[0] if rate else "")], "Borsa İstanbul, TCMB")
+    return page, f"📈 <b>Gün sonu · {tr_date(day)}</b>\nBIST 100: <b>{html.escape(d['puan'])}</b> ({shown})" + (f" · Dolar/TL: {html.escape(d['dolar'])}" if d.get("dolar") else "")
+
+
 # ------------------------------------------------------------------ Gönderim
 
 def send(chat: str, thread: str, message: tuple[str, str]) -> bool:
@@ -292,7 +311,13 @@ def main(now: datetime | None = None) -> None:
         d, monthly = inflation(), today_event(now, "TÜFE (aylık)", 12)
         handle("enflasyon", d["period"], COMMENT_THREAD, lambda: inflation_message(d, now, monthly["forecast"] if monthly else ""))
 
-    for job in (do_oil, do_reserves, do_rate, do_inflation):
+    def do_closing():
+        d = load_state(CLOSING)
+        if d.get("tarih") == str(now.date()):                  # yalnız bugünün kapanışı, günde bir kez
+            state.setdefault("kapanis", "")
+            handle("kapanis", d["tarih"], COMMENT_THREAD, lambda: closing_message(d))
+
+    for job in (do_oil, do_reserves, do_rate, do_inflation, do_closing):
         try:
             job()
         except Exception as exc:
