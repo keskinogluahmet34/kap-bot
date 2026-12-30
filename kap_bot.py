@@ -6,8 +6,9 @@ Yalnızca BIST 100 şirketleri izlenir (WATCHLIST verilirse onlar da eklenir).
   - Bedelli / bedelsiz / tahsisli sermaye artırımı
   - Yeni iş / sözleşme / ihale: tutarı, şirketin son yıllık cirosunun %10'u ve üzeri olanlar
     (tutar ya da ciro bulunamazsa gönderilmez)
+  - Konkordato / iflas ve Borsa tedbirleri (işlem sırası kapatma, brüt takas, tek fiyat vb.)
 🟡 Gün sonunda özet (KAP_DIGEST_TIME, varsayılan 18:30)
-  - Bilançolar, temettü, geri alım programı, Borsa tedbiri, konkordato, yönetim değişikliği gibi önemli olaylar
+  - Bilançolar, temettü, geri alım programı, temerrüt, ceza, yönetim değişikliği gibi önemli olaylar
   - Yatırım ve teşvik, lisans, kredi, dava, kredi notu, endeks, borçlanma aracı ihraçları
 ⚪ Diğer her şey gönderilmez (ortak / yönetici pay alım satımları, birleşme / satın alma, devre kesici, piyasa yapıcılığı, varant, genel kurul,
   kupon ödemeleri, "fiyat hareketine ilişkin bilgimiz yoktur" açıklamaları ...)
@@ -56,7 +57,8 @@ MAX_PER_RUN = 40
 NEW_BIZ_MIN_RATIO = 0.10        # yeni iş tutarı / yıllık ciro
 FIN_WAIT_HOURS = 6              # bilanço rakamları gelmezse bu kadar bekledikten sonra rakamsız gönder
 DIGEST_KEEP = 300
-INSTANT_LABELS = {"💰 Sermaye artırımı"}                 # yeni iş (newbiz) dışında anında gidenler
+INSTANT_LABELS = {"💰 Sermaye artırımı", "⛔ Borsa tedbiri"}   # yeni iş (newbiz) dışında anında gidenler
+INSTANT_WORDS = ["konkordato", "iflas"]                   # "Önemli olay"lardan anında gidenler
 DROPPED = {"🏢 Birleşme / satın alma / satış", "insider"}  # hiç gönderilmeyenler
 
 # Borsa İstanbul / KAP'ın 1 Aralık 2026'daki BIST 100 listesi (siteye ulaşılamazsa yedek)
@@ -597,7 +599,8 @@ def main() -> None:
         kind, label = classify(row) if not show_all else ("instant", "📢 Bildirim")
         if kind == "skip" or (label in DROPPED and not show_all):
             continue
-        if kind == "instant" and label not in INSTANT_LABELS and not show_all:
+        urgent = label in INSTANT_LABELS or has(low(f"{row.get('subject')} {row.get('summary')}"), INSTANT_WORDS)
+        if kind == "instant" and not urgent and not show_all:
             digest.append({"kind": "important", "code": code, "index": row["disclosureIndex"],
                            "text": f"{label.split(' ', 1)[1]}: {row.get('summary') or row.get('subject') or ''}"})
             continue
