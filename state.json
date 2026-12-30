@@ -1,5 +1,5 @@
 {
-  "last_index": 1719325,
+  "last_index": 1719328,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -175,6 +175,12 @@
       "code": "ENJSA",
       "index": 1719249,
       "text": "TRSENSAA2910 ISIN kodlu tahvil ihracı."
+    },
+    {
+      "kind": "debt",
+      "code": "YKBNK",
+      "index": 1719327,
+      "text": "Yurtdışında borçlanma aracı ihracının tamamlanması"
     }
   ],
   "digest_date": "2026-12-29"
