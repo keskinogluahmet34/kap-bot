@@ -91,6 +91,12 @@ jobs:
           FX_THREAD_ID: ${{ secrets.FX_THREAD_ID }}
         run: python official_bot.py
 
+      - name: Hacim resmi veriler (petrol stokları, TCMB)
+        continue-on-error: true
+        env:
+          FX_EXTRA: ${{ secrets.FX_EXTRA }}
+        run: python hacim_veri.py
+
       - name: Bobo X paylaşımları
         continue-on-error: true
         env:
