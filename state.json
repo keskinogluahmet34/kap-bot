@@ -1,5 +1,5 @@
 {
-  "last_index": 1719247,
+  "last_index": 1719252,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -169,6 +169,12 @@
       "code": "ENTRA",
       "index": 1719119,
       "text": "Pay Alım Satım Bildirimi"
+    },
+    {
+      "kind": "debt",
+      "code": "ENJSA",
+      "index": 1719249,
+      "text": "TRSENSAA2910 ISIN kodlu tahvil ihracı."
     }
   ],
   "digest_date": "2026-12-29"
