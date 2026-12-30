@@ -1,7 +1,7 @@
 """Hacim Strateji grubuna resmi kaynaktan veri: yalnızca yeni veri yayımlanınca tek mesaj.
 
 - ABD ham petrol stokları (EIA)             -> FX konusu
-- TCMB rezervleri ve TCMB faiz kararı       -> Haber Akışı konusu
+- TCMB rezervleri, faiz kararı ve enflasyon -> Piyasa Yorumu konusu (tek büyük rakamlı kart)
 Net rezerv TCMB EVDS'den okunur (EVDS_API_KEY; yoksa ya da okunamazsa kart net rezerv satırı olmadan gider).
 Grup numarası FX_EXTRA'dan okunur. İlk çalışmada yayındaki son veri "gönderilmiş" sayılır.
 """
@@ -22,7 +22,7 @@ from official_bot import FORECASTS, move, unpack
 from weekly_fx import render, send_photo
 
 STATE = "state_hacim_veri.json"
-FX_THREAD, NEWS_THREAD = "91", "2"
+FX_THREAD, COMMENT_THREAD = "91", "5949"
 OIL_URL = "https://ir.eia.gov/wpsr/psw00.csv"
 RESERVES_URL = fx.TCMB + "Istatistikler/Odemeler+Dengesi+ve+Ilgili+Istatistikler/Uluslararasi+Rezervler+ve+Doviz+Likiditesi"
 
@@ -42,6 +42,41 @@ def short(value: str) -> str:
 def tr_day(text: str) -> date:
     d, m, y = text.split()
     return date(int(y), fx.TR_MONTHS[m], int(d))
+
+
+def tr_date(day: date, year: bool = False) -> str:
+    months = {i: m for m, i in fx.TR_MONTHS.items()}
+    return f"{day.day} {months[day.month]}" + (f" {day.year}" if year else "")
+
+
+def upper(text: str) -> str:
+    return text.replace("i", "İ").replace("ı", "I").upper()
+
+
+def poster(day: date, title: str, big: str, sentence: str, boxes: list[tuple[str, str, str]], source: str, upcoming: str = "") -> str:
+    """Ekonomi gündemi kartı: tek büyük rakam, altında küçük kutular. boxes: (başlık, değer, alt yazı)"""
+    esc, assets = card.esc, (card.BASE_DIR / "assets").resolve().as_uri()
+    fonts = "".join(f"@font-face{{font-family:Inter;font-weight:{w};src:url({assets}/Inter-{f}.otf)}}"
+                    for w, f in ((500, "Medium"), (600, "SemiBold"), (700, "Bold"), (800, "ExtraBold")))
+    size = min(250, int(1390 / max(len(big), 1)))
+    cells = "".join(f"<div class=b><span>{esc(upper(a))}</span><b>{esc(b.replace(' milyar $', ' mlr $'))}</b><i>{esc(c)}</i></div>" for a, b, c in boxes if b)
+    weekday = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")[day.weekday()]
+    return f"""<!doctype html><html lang=tr><meta charset=utf-8><style>{fonts}
+html{{background:#fff}}*{{box-sizing:border-box}}body{{margin:0;width:1080px;font-family:Inter,sans-serif;font-weight:500;color:#fff;background:#0a111d}}
+.p{{padding:48px 54px 44px}}.h{{display:flex;justify-content:space-between;align-items:flex-start}}.h img{{width:300px;mix-blend-mode:lighten}}
+.h div{{text-align:right;font-size:25px;font-weight:700;letter-spacing:1px;color:#c3c8d2}}.h small{{display:block;font-size:22px;font-weight:500;color:#8b93a3;margin-top:8px}}
+.k{{color:#c9973f;font-weight:700;font-size:28px;letter-spacing:3px;margin-top:40px}}.k:before{{content:"";display:inline-block;width:42px;height:5px;background:#c9973f;margin-right:18px;vertical-align:middle}}
+h1{{font-size:44px;font-weight:700;margin:26px 0 0;line-height:1.2}}.n{{font-size:{size}px;line-height:1.12;font-weight:800;letter-spacing:-4px;margin:14px 0 10px;white-space:nowrap}}
+.t{{font-size:33px;line-height:1.4;color:#a6adba;margin:0}}.g{{display:flex;gap:22px;margin-top:38px}}
+.b{{flex:1;min-width:0;background:#121b2d;border:2px solid #2a3650;border-top:5px solid #c9973f;padding:24px 24px 22px}}.b span{{display:block;font-size:21px;font-weight:700;letter-spacing:1px;color:#c9973f}}
+.b b{{display:block;font-size:44px;font-weight:800;margin:10px 0 6px;white-space:nowrap}}.b i{{font-style:normal;font-size:23px;color:#8b93a3}}
+.u{{font-size:28px;color:#fff;font-weight:600;margin:34px 0 0}}.u em{{font-style:normal;color:#c9973f}}
+.f{{background:#060b14;border-top:5px solid #c9973f;padding:34px 54px 28px;font-size:42px;font-weight:700;line-height:1.3}}.f em{{font-style:normal;color:#c9973f}}
+.f p{{display:flex;justify-content:space-between;gap:30px;font-size:20px;font-weight:500;color:#8b93a3;margin:24px 0 0}}</style>
+<div class=p><div class=h><img src="{assets}/logo.png"><div>{esc(upper(tr_date(day, True)))}<small>{esc(upper(weekday))}</small></div></div>
+<div class=k>EKONOMİ GÜNDEMİ</div><h1>{esc(title)}</h1><div class=n>{esc(big)}</div><p class=t>{esc(sentence)}</p>
+<div class=g>{cells}</div>{f"<p class=u><em>Sıradaki gündem:</em> {esc(upcoming)}</p>" if upcoming else ""}</div>
+<div class=f>Hacim güzeldir,<br><em>Hacimde bizimle güzeldir.</em><p><span>Yatırım tavsiyesi değildir.</span><span>Kaynak: {esc(source)}</span></p></div></html>"""
 
 
 # ------------------------------------------------------------------ Petrol stokları (EIA)
@@ -123,37 +158,78 @@ def net_reserves(day: date) -> tuple[str, str] | None:
 
 
 def reserves_message(d: dict) -> tuple[str, str]:
-    day = date.fromisoformat(d["period"])
-    net = d.get("net")
-    rows = [[f"<b>{name}</b>", f"<b>{d[k][0]}</b>", f"<span class={'up' if d[k][1][:1] == '+' else 'down'}>{d[k][1] or '—'}</span>"]
-            for name, k in (("Toplam rezerv (altın dahil)", "total"), ("Döviz", "fx"), ("Altın", "gold"), ("Net rezerv", "net")) if d.get(k)]
-    page = card.page("TÜRKİYE · HAFTALIK VERİ", "TCMB Rezervleri", d["total"][0], f"{day:%d.%m.%Y} haftası",
-                     card.table(["Kalem", "Tutar", "Haftalık değişim"], rows, first_bold=False),
-                     note="Kaynak: TCMB" + (" · Net rezerv TCMB verisinden hesaplanmıştır" if net else ""))
+    day, net, (total, change) = date.fromisoformat(d["period"]), d.get("net"), d["total"]
+    page = poster(datetime.now(ISTANBUL).date(), "TCMB toplam rezervi (altın dahil)", total,
+                  f"{tr_date(day)} haftasında toplam rezerv, bir önceki haftaya göre {change[1:]} {'arttı' if change[0] == '+' else 'azaldı'}.",
+                  [("Döviz", d["fx"][0], f"haftalık {d['fx'][1]}"), ("Altın", d["gold"][0], f"haftalık {d['gold'][1]}")]
+                  + ([("Net rezerv", net[0], f"haftalık {net[1]}" if net[1] else "")] if net else []),
+                  "TCMB" + (" · net rezerv TCMB verisinden hesaplanmıştır" if net else ""))
     return page, (f"🏦 <b>TCMB Rezervleri</b> ({day:%d.%m.%Y} haftası)\nToplam: <b>{d['total'][0]}</b> ({d['total'][1]})"
                   f" · Döviz: {d['fx'][0]} ({d['fx'][1]}) · Altın: {d['gold'][0]} ({d['gold'][1]})"
                   + (f"\nNet rezerv: <b>{net[0]}</b>" + (f" ({net[1]})" if net[1] else "") if net else ""))
 
 
+# ------------------------------------------------------------------ Enflasyon (TÜİK)
+
+def period_name(period: str) -> str:
+    """'11-2026' -> 'Kasım'"""
+    return {i: m for m, i in fx.TR_MONTHS.items()}[int(period[:2])]
+
+
+def inflation() -> dict:
+    """TCMB'nin yayımladığı TÜİK tabloları; ÜFE aynı aya ait değilse boş kalır."""
+    root = fx.TCMB + "Istatistikler/Enflasyon+Verileri/"
+    cpi = re.findall(r"\b(\d\d-\d{4}) (-?\d+\.\d+) (-?\d+\.\d+)", fx.text(fx.get(root + "Tuketici+Fiyatlari")))
+    ppi = {}
+    try:
+        ppi = {p: v for p, v, _ in re.findall(r"\b(\d\d-\d{4}) (-?\d+\.\d+) (-?\d+\.\d+)", fx.text(fx.get(root + "Uretici+Fiyatlari")))}
+    except Exception as exc:
+        print(f"ÜFE okunamadı: {type(exc).__name__}")
+    period, annual, monthly = cpi[0]
+    show = lambda v: fx.pct(float(v), 2)
+    return {"period": period, "annual": show(annual), "monthly": show(monthly), "ppi": show(ppi[period]) if period in ppi else "",
+            "old": show(cpi[1][1]), "old_period": cpi[1][0], "up": float(annual) - float(cpi[1][1])}
+
+
+def next_meeting(now: datetime) -> str:
+    try:
+        start = datetime(now.year, now.month, now.day, tzinfo=ISTANBUL)
+        days = [e["time"] for e in fx.try_tcmb(start, start + timedelta(days=70))]
+        return f"TCMB faiz kararı, {tr_date(min(days).astimezone(ISTANBUL).date())}" if days else ""
+    except Exception as exc:
+        print(f"Sıradaki toplantı okunamadı: {type(exc).__name__}")
+        return ""
+
+
+def inflation_message(d: dict, now: datetime, forecast: str = "") -> tuple[str, str]:
+    month, old = period_name(d["period"]), period_name(d["old_period"])
+    change = f"{d['old']} seviyesinden {d['annual']} seviyesine {'yükseldi' if d['up'] > 0 else 'geriledi'}" if d["up"] else f"{d['annual']} ile değişmedi"
+    page = poster(now.date(), f"{month} ayı yıllık enflasyon (TÜFE)", d["annual"], f"TÜİK verisine göre yıllık enflasyon {old} ayındaki {change}."
+                  if d["up"] else f"TÜİK verisine göre yıllık enflasyon {change}.",
+                  [("Aylık TÜFE", d["monthly"], month), ("Aylık beklenti", forecast, "TCMB anketi"), ("Yıllık Yİ-ÜFE", d["ppi"], month)],
+                  "TÜİK, TCMB", next_meeting(now))
+    return page, (f"📊 <b>Enflasyon · {month}</b>\nYıllık TÜFE: <b>{d['annual']}</b> (önceki {d['old']}) · Aylık: <b>{d['monthly']}</b>"
+                  + (f" (beklenti {html.escape(forecast)})" if forecast else "") + (f" · Yıllık Yİ-ÜFE: {d['ppi']}" if d["ppi"] else ""))
+
+
 # ------------------------------------------------------------------ TCMB faiz kararı
 
-def rate_event(now: datetime) -> dict | None:
-    """Resmi takvimdeki bugünkü karar; saati gelmişse."""
+def today_event(now: datetime, title: str = "TCMB Faiz Kararı", hours: int = 6) -> dict | None:
+    """Resmi takvimdeki Türkiye verisi; saati gelmişse."""
     for e in map(unpack, load_state("state_official.json").get("events", {}).values()):
-        if e["title"] == "TCMB Faiz Kararı" and e["time"] <= now < e["time"] + timedelta(hours=6):
+        if e["title"] == title and e["currency"] == "TRY" and e["time"] <= now < e["time"] + timedelta(hours=hours):
             return e
     return None
 
 
 def rate_message(e: dict) -> tuple[str, str]:
-    has = bool(e["forecast"])
-    body = card.table(["Karar", *(["Beklenti"] if has else []), "Önceki"],
-                      [[f"<span class=big>{e['actual']}</span>{move(e)}", *([card.esc(e["forecast"])] if has else []), card.esc(e["previous"])]],
-                      first_bold=False)
-    page = card.page("TÜRKİYE · FAİZ KARARI", "TCMB Politika Faizi", e["actual"], f"{e['time'].astimezone(ISTANBUL):%d.%m.%Y · %H:%M} TSİ",
-                     body, note="Kaynak: TCMB" + (" · Beklenti: TCMB anketi" if has else ""))
+    verb = {" (sabit)": "sabit tuttu", " (artırıldı)": "artırdı", " (indirildi)": "indirdi"}.get(move(e), "açıkladı")
+    annual, month = fx.safe(fx.cpi_tr, 0)
+    page = poster(e["time"].astimezone(ISTANBUL).date(), "TCMB politika faizi", e["actual"], f"Merkez Bankası politika faizini {verb}.",
+                  [("Önceki", e["previous"], "politika faizi"), ("Beklenti", e["forecast"], "TCMB anketi"),
+                   ("Yıllık enflasyon", annual, "TÜFE · " + period_name(month) if annual else "")], "TCMB, TÜİK" if annual else "TCMB")
     return page, (f"🏦 <b>TCMB Faiz Kararı</b>: <b>{e['actual']}</b>{move(e)}"
-                  + (f" · Beklenti {html.escape(e['forecast'])}" if has else "") + f" · Önceki {html.escape(e['previous'])}")
+                  + (f" · Beklenti {html.escape(e['forecast'])}" if e["forecast"] else "") + f" · Önceki {html.escape(e['previous'])}")
 
 
 # ------------------------------------------------------------------ Gönderim
@@ -200,17 +276,23 @@ def main(now: datetime | None = None) -> None:
             if not d["net"] and env("EVDS_API_KEY") and now < fx.at(day + timedelta(days=6), 15, 0, ISTANBUL):
                 print("Net rezerv henüz yok, 15:00'e kadar bekleniyor.")
                 return
-            handle("rezerv", d["period"], NEWS_THREAD, lambda: reserves_message(d))
+            handle("rezerv", d["period"], COMMENT_THREAD, lambda: reserves_message(d))
 
     def do_rate():
-        e = rate_event(now)
+        e = today_event(now)
         if "faiz" in state and not e:
             return
         value, period = fx.tcmb_rate()
         if value and period:
-            handle("faiz", period, NEWS_THREAD, lambda: rate_message({**e, "actual": value}))
+            handle("faiz", period, COMMENT_THREAD, lambda: rate_message({**e, "actual": value}))
 
-    for job in (do_oil, do_reserves, do_rate):
+    def do_inflation():
+        if "enflasyon" in state and not today_event(now, "TÜFE (yıllık)", 12):
+            return
+        d, monthly = inflation(), today_event(now, "TÜFE (aylık)", 12)
+        handle("enflasyon", d["period"], COMMENT_THREAD, lambda: inflation_message(d, now, monthly["forecast"] if monthly else ""))
+
+    for job in (do_oil, do_reserves, do_rate, do_inflation):
         try:
             job()
         except Exception as exc:
