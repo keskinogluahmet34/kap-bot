@@ -2,6 +2,7 @@
 
 - ABD ham petrol stokları (EIA)             -> FX konusu
 - TCMB rezervleri ve TCMB faiz kararı       -> Haber Akışı konusu
+Net rezerv TCMB EVDS'den okunur (EVDS_API_KEY; yoksa ya da okunamazsa kart net rezerv satırı olmadan gider).
 Grup numarası FX_EXTRA'dan okunur. İlk çalışmada yayındaki son veri "gönderilmiş" sayılır.
 """
 
@@ -11,6 +12,8 @@ import csv
 import html
 import re
 from datetime import date, datetime, timedelta
+
+import requests
 
 import card
 import official_fx as fx
@@ -93,14 +96,43 @@ def reserves(last: str = "") -> dict | None:
             "gold": item("altın cinsinden rezerv varlıkları")}
 
 
+def evds(series: str, start: date, end: date) -> dict[date, float]:
+    r = requests.get(f"https://evds3.tcmb.gov.tr/igmevdsms-dis/series={series}&startDate={start:%d-%m-%Y}&endDate={end:%d-%m-%Y}&type=json",
+                     headers={**fx.UA, "key": env("EVDS_API_KEY")}, timeout=40)
+    r.raise_for_status()
+    name = series.replace(".", "_")
+    return {datetime.strptime(x["Tarih"], "%d-%m-%Y").date(): float(x[name]) for x in r.json()["items"] if x.get(name)}
+
+
+def net_reserves(day: date) -> tuple[str, str] | None:
+    """Net uluslararası rezerv: TCMB'nin haftalık serisi (bin TL) / aynı günün TCMB dolar alış kuru."""
+    if not env("EVDS_API_KEY"):
+        return None
+    try:
+        start = day - timedelta(days=14)
+        net, usd = evds("TP.AB.N06", start, day), evds("TP.DK.USD.A.YTL", start, day)
+        if day not in net:
+            return None
+        value = {d: v / 1e6 / usd[max(k for k in usd if k <= d)] for d, v in net.items() if d >= day - timedelta(days=7)}
+        old = value.get(day - timedelta(days=7))
+        change = (value[day] / old - 1) * 100 if old and old > 0 else None
+        return number(value[day]) + " milyar $", "" if change is None else ("+" if change > 0 else "-") + "%" + number(abs(change))
+    except Exception as exc:
+        print(f"Net rezerv okunamadı: {type(exc).__name__}")
+        return None
+
+
 def reserves_message(d: dict) -> tuple[str, str]:
     day = date.fromisoformat(d["period"])
-    rows = [[f"<b>{name}</b>", f"<b>{d[k][0]}</b>", f"<span class={'up' if d[k][1][0] == '+' else 'down'}>{d[k][1]}</span>"]
-            for name, k in (("Toplam rezerv (altın dahil)", "total"), ("Döviz", "fx"), ("Altın", "gold"))]
+    net = d.get("net")
+    rows = [[f"<b>{name}</b>", f"<b>{d[k][0]}</b>", f"<span class={'up' if d[k][1][:1] == '+' else 'down'}>{d[k][1] or '—'}</span>"]
+            for name, k in (("Toplam rezerv (altın dahil)", "total"), ("Döviz", "fx"), ("Altın", "gold"), ("Net rezerv", "net")) if d.get(k)]
     page = card.page("TÜRKİYE · HAFTALIK VERİ", "TCMB Rezervleri", d["total"][0], f"{day:%d.%m.%Y} haftası",
-                     card.table(["Kalem", "Tutar", "Haftalık değişim"], rows, first_bold=False), note="Kaynak: TCMB")
+                     card.table(["Kalem", "Tutar", "Haftalık değişim"], rows, first_bold=False),
+                     note="Kaynak: TCMB" + (" · Net rezerv TCMB verisinden hesaplanmıştır" if net else ""))
     return page, (f"🏦 <b>TCMB Rezervleri</b> ({day:%d.%m.%Y} haftası)\nToplam: <b>{d['total'][0]}</b> ({d['total'][1]})"
-                  f" · Döviz: {d['fx'][0]} ({d['fx'][1]}) · Altın: {d['gold'][0]} ({d['gold'][1]})")
+                  f" · Döviz: {d['fx'][0]} ({d['fx'][1]}) · Altın: {d['gold'][0]} ({d['gold'][1]})"
+                  + (f"\nNet rezerv: <b>{net[0]}</b>" + (f" ({net[1]})" if net[1] else "") if net else ""))
 
 
 # ------------------------------------------------------------------ TCMB faiz kararı
@@ -163,6 +195,11 @@ def main(now: datetime | None = None) -> None:
 
     def do_reserves():
         if reserves_ready(state.get("rezerv", ""), now) and (d := reserves(state.get("rezerv", ""))):
+            day = date.fromisoformat(d["period"])
+            d["net"] = net_reserves(day)
+            if not d["net"] and env("EVDS_API_KEY") and now < fx.at(day + timedelta(days=13), 15, 0, ISTANBUL):
+                print("Net rezerv henüz yok, 15:00'e kadar bekleniyor.")
+                return
             handle("rezerv", d["period"], NEWS_THREAD, lambda: reserves_message(d))
 
     def do_rate():
