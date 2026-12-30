@@ -1,5 +1,5 @@
 {
-  "last_index": 1719114,
+  "last_index": 1719119,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -163,6 +163,12 @@
       "code": "AKBNK",
       "index": 1719057,
       "text": "Nitelikli Yatırımcılara Yapılan Tahvil İhracı"
+    },
+    {
+      "kind": "insider",
+      "code": "ENTRA",
+      "index": 1719119,
+      "text": "Pay Alım Satım Bildirimi"
     }
   ],
   "digest_date": "2026-12-29"
