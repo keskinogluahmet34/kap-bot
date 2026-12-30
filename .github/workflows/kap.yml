@@ -26,7 +26,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - run: pip install requests beautifulsoup4
+      - run: pip install requests beautifulsoup4 pypdf
 
       - name: KAP'ı kontrol et ve Telegram'a gönder
         continue-on-error: true
@@ -95,6 +95,7 @@ jobs:
         continue-on-error: true
         env:
           FX_EXTRA: ${{ secrets.FX_EXTRA }}
+          EVDS_API_KEY: ${{ secrets.EVDS_API_KEY }}
         run: python hacim_veri.py
 
       - name: Bobo X paylaşımları
