@@ -294,7 +294,7 @@ def closing_message(d: dict) -> tuple[str, str]:
     value = float(change.replace(",", "."))
     title = "BIST 100 günü " + ("yükselişle" if value > 0 else "düşüşle" if value < 0 else "yatay") + " tamamladı"
     shown = ("-" if value < 0 else "") + "%" + change.lstrip("-")
-    count = f"; {d['cikan']} hisse yükseldi, {d['dusen']} hisse düştü" if d.get("cikan") is not None and d.get("dusen") is not None else ""
+    count = f"; borsa genelinde {d['cikan']} hisse yükseldi, {d['dusen']} hisse düştü" if d.get("cikan") is not None and d.get("dusen") is not None else ""
     rate, rate_day = fx.safe(fx.tcmb_rate)
     page = poster(day, title, shown, f"Endeks {d['puan']} puandan kapandı{count}.",
                   [("BIST 100", d["puan"], f"puan · {tr_date(day)}"), ("Dolar/TL", d.get("dolar", ""), tr_date(day)),
