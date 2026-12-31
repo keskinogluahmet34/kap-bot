@@ -3,8 +3,9 @@
 Yeni paylaşımlar HACİM STRATEJİ grubundaki ilgili konuya gider. İlk çalışmada eski gönderiler
 paylaşılmaz; yalnızca konu ayrımı listesi kendi grubumuza gelir.
 Konusu olmayan bir hisse yazılırsa o hissenin konusu açılır ve numarası state dosyasında saklanır.
-Yalnızca bağlantı paylaşılır, metin kopyalanmaz. Yalnızca hisse kodu geçen paylaşımlar gruba gider;
-yanıtlar, yeniden paylaşımlar, başkasının gönderisine yazılan alıntılar ve hisse geçmeyen paylaşımlar gönderilmez.
+Yalnızca bağlantı paylaşılır, metin kopyalanmaz. Gruba yalnızca hisse kodu ya da MARKETS'teki
+piyasalardan biri (BIST 100, altın, gümüş, dolar, kripto) geçen paylaşımlar gider; yanıtlar, yeniden paylaşımlar,
+başkasının gönderisine yazılan alıntılar ve bunların geçmediği paylaşımlar gönderilmez.
 
 Ayarlar:
   X_BEARER_TOKEN  X geliştirici anahtarı (yoksa adım atlanır, ücret oluşmaz)
@@ -24,7 +25,7 @@ from common import ISTANBUL, SEND_DELAY, env, load_state, save_state
 STATE = "state_x.json"
 LIVE = True                   # False: yalnız kendi grubumuza, konu adını yazarak
 ACCOUNT = "kanali2263"
-ONLY_STOCKS = True            # False: hisse geçmeyenler de TOPICS / Sohbet konularına gider
+ONLY_STOCKS = True            # False: hisse / piyasa geçmeyenler de TOPICS / Sohbet konularına gider
 TRIAL_THREAD = "3"            # kendi grubumuzdaki deneme konusu
 FIRST_COUNT = 50              # ilk çalışmada konu ayrımını görmek için okunacak gönderi
 DAILY_LIMIT = 100             # bir günde okunacak en çok gönderi (yaklaşık 0,50 dolar)
@@ -53,15 +54,17 @@ STOCKS = {"FONET": 2684, "PRDGS": 6414, "MARMR": 834, "BIGTK": 6548, "RTALB": 15
           "SKBNK": 1082, "DERHL": 464, "TRILC": 84, "ATEKS": 1048, "ALCTL": 1039, "DOFRB": 835, "AKSEN": 541,
           "GUBRF": 471, "MIATK": 536, "AVHOL": 529, "DURKN": 408, "KOPOL": 160, "ARTMS": 108}
 AMBIGUOUS = {"HEDEF", "UFUK", "ESEN", "ELITE", "GEDIK", "TERA", "MANAS"}   # günlük kelime de olabilir: yalnız # / $ ile
+MARKETS = {"GÜMÜŞ", "ALTIN", "DXY", "XU100", "Crypto", "FX"}   # hisse dışında gruba gidenler
+# numarası 0 olan konu, ilk paylaşımda açılır ve state["markets"] içinde saklanır
 # (konu adı, numara, kelimeler) — ilk uyan kazanır; hiçbiri uymazsa Sohbet
 TOPICS = [
     ("Halka Arz", 276, ["halka arz"]),
     ("GÜMÜŞ", 1289, ["gümüş", "gümüşte", "xagusd"]),
+    ("ALTIN", 0, ["altın", "altında", "ons", "xauusd", "gram altın"]),
     ("DXY", 5077, ["dxy", "dolar endeksi"]),
     ("XU100", 193, ["xu100", "xu030", "bist", "bist100", "bist30", "endeks", "endekste", "endeksi"]),
     ("Crypto", 115, ["bitcoin", "btc", "ethereum", "eth", "kripto", "altcoin", "coin", "solana"]),
-    ("FX", 91, ["dolar", "euro", "usdtry", "eurusd", "parite", "ons", "altın", "petrol", "brent",
-                "fed", "faiz", "enflasyon", "tüfe", "tcmb"]),
+    ("FX", 91, ["dolar", "euro", "usdtry", "eurusd", "parite", "petrol", "brent"]),
     ("Haber Akışı", 2, ["son dakika", "savaş", "trump", "saldırı", "ateşkes"]),
 ]
 DEFAULT = ("Sohbet", 14)
@@ -89,7 +92,7 @@ def new_stock(text: str, codes: set[str], known: dict) -> str:
     shouting = len(letters) > 12 and sum(c.isupper() for c in letters) > 0.6 * len(letters)   # hepsi büyük yazılmış cümle
     for m in re.finditer(r"(?<![A-Za-zÇĞİÖŞÜçğıöşü0-9#$])([#$]?)([A-Za-z0-9]{4,6})(?![A-Za-zÇĞİÖŞÜçğıöşü0-9])", clean):
         mark, code = m.groups()
-        if code.upper() in codes and code.upper() not in known and (mark or (code.isupper() and not shouting)):
+        if code.upper() in codes and code.upper() not in known and code.upper() not in MARKETS and (mark or (code.isupper() and not shouting)):
             return code.upper()
     return ""
 
@@ -224,19 +227,25 @@ def main() -> None:
             stocks[code] = made
             state.setdefault("topics", {})[code] = made
             save_state(STATE, state)
-        if ONLY_STOCKS and name not in stocks:
-            print(f"X: hisse geçmiyor ya da {code} konusu açılamadı, gönderilmedi." if code else "X: hisse geçmiyor, gönderilmedi.")
+        if name in MARKETS:
+            thread = thread or state.get("markets", {}).get(name, 0)
+            if not thread and LIVE and (thread := create_topic(chat, name)):
+                state.setdefault("markets", {})[name] = thread
+                save_state(STATE, state)
+        if ONLY_STOCKS and (name not in stocks and name not in MARKETS or not thread):
+            print(f"X: hisse geçmiyor ya da {code} konusu açılamadı, gönderilmedi." if code else "X: hisse ya da piyasa geçmiyor (veya konusu açılamadı), gönderilmedi.")
             state["since_id"] = p["id"]
             save_state(STATE, state)
             continue
         text = f'<a href="{url(p)}">Bobo X’te paylaştı</a>'
         ok = send(chat, str(thread), text, url(p)) if LIVE else \
             send(chat, TRIAL_THREAD, f"{text}\n<i>deneme: Hacim’de <b>{name}</b> konusuna gidecek</i>", url(p))
-        if not ok and LIVE and ONLY_STOCKS:               # hissenin konusu silinmişse yenisi açılır; Sohbet'e düşmez
+        if not ok and LIVE and ONLY_STOCKS:               # konu silinmişse yenisi açılır; Sohbet'e düşmez
             print(f"{name} konusuna gönderilemedi.")
             if "thread not found" in LAST_ERROR and (made := create_topic(chat, name)):
-                stocks[name] = made
-                state.setdefault("topics", {})[name] = made
+                if name in stocks:
+                    stocks[name] = made
+                state.setdefault("topics" if name in stocks else "markets", {})[name] = made
                 save_state(STATE, state)
                 ok = send(chat, str(made), text, url(p))
         elif not ok and LIVE and thread != DEFAULT[1]:      # konu kapanmış/silinmiş olabilir
