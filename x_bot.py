@@ -54,17 +54,15 @@ STOCKS = {"FONET": 2684, "PRDGS": 6414, "MARMR": 834, "BIGTK": 6548, "RTALB": 15
           "SKBNK": 1082, "DERHL": 464, "TRILC": 84, "ATEKS": 1048, "ALCTL": 1039, "DOFRB": 835, "AKSEN": 541,
           "GUBRF": 471, "MIATK": 536, "AVHOL": 529, "DURKN": 408, "KOPOL": 160, "ARTMS": 108}
 AMBIGUOUS = {"HEDEF", "UFUK", "ESEN", "ELITE", "GEDIK", "TERA", "MANAS"}   # günlük kelime de olabilir: yalnız # / $ ile
-MARKETS = {"GÜMÜŞ", "ALTIN", "DXY", "XU100", "Crypto", "FX"}   # hisse dışında gruba gidenler
-# numarası 0 olan konu, ilk paylaşımda açılır ve state["markets"] içinde saklanır
+MARKETS = {"DXY", "XU100", "Crypto", "FX"}   # hisse dışında gruba gidenler; altın ve gümüş FX'e düşer
 # (konu adı, numara, kelimeler) — ilk uyan kazanır; hiçbiri uymazsa Sohbet
 TOPICS = [
     ("Halka Arz", 276, ["halka arz"]),
-    ("GÜMÜŞ", 1289, ["gümüş", "gümüşte", "xagusd"]),
-    ("ALTIN", 0, ["altın", "altında", "ons", "xauusd", "gram altın"]),
     ("DXY", 5077, ["dxy", "dolar endeksi"]),
     ("XU100", 193, ["xu100", "xu030", "bist", "bist100", "bist30", "endeks", "endekste", "endeksi"]),
     ("Crypto", 115, ["bitcoin", "btc", "ethereum", "eth", "kripto", "altcoin", "coin", "solana"]),
-    ("FX", 91, ["dolar", "euro", "usdtry", "eurusd", "parite", "petrol", "brent"]),
+    ("FX", 91, ["dolar", "euro", "usdtry", "eurusd", "parite", "petrol", "brent",
+                "altın", "altında", "ons", "xauusd", "gümüş", "gümüşte", "xagusd"]),
     ("Haber Akışı", 2, ["son dakika", "savaş", "trump", "saldırı", "ateşkes"]),
 ]
 DEFAULT = ("Sohbet", 14)
@@ -92,7 +90,7 @@ def new_stock(text: str, codes: set[str], known: dict) -> str:
     shouting = len(letters) > 12 and sum(c.isupper() for c in letters) > 0.6 * len(letters)   # hepsi büyük yazılmış cümle
     for m in re.finditer(r"(?<![A-Za-zÇĞİÖŞÜçğıöşü0-9#$])([#$]?)([A-Za-z0-9]{4,6})(?![A-Za-zÇĞİÖŞÜçğıöşü0-9])", clean):
         mark, code = m.groups()
-        if code.upper() in codes and code.upper() not in known and code.upper() not in MARKETS and (mark or (code.isupper() and not shouting)):
+        if code.upper() in codes and code.upper() not in known and code.upper() not in ("ALTIN", *MARKETS) and (mark or (code.isupper() and not shouting)):
             return code.upper()
     return ""
 
@@ -227,13 +225,8 @@ def main() -> None:
             stocks[code] = made
             state.setdefault("topics", {})[code] = made
             save_state(STATE, state)
-        if name in MARKETS:
-            thread = thread or state.get("markets", {}).get(name, 0)
-            if not thread and LIVE and (thread := create_topic(chat, name)):
-                state.setdefault("markets", {})[name] = thread
-                save_state(STATE, state)
-        if ONLY_STOCKS and (name not in stocks and name not in MARKETS or not thread):
-            print(f"X: hisse geçmiyor ya da {code} konusu açılamadı, gönderilmedi." if code else "X: hisse ya da piyasa geçmiyor (veya konusu açılamadı), gönderilmedi.")
+        if ONLY_STOCKS and name not in stocks and name not in MARKETS:
+            print(f"X: hisse geçmiyor ya da {code} konusu açılamadı, gönderilmedi." if code else "X: hisse ya da piyasa geçmiyor, gönderilmedi.")
             state["since_id"] = p["id"]
             save_state(STATE, state)
             continue
@@ -242,10 +235,9 @@ def main() -> None:
             send(chat, TRIAL_THREAD, f"{text}\n<i>deneme: Hacim’de <b>{name}</b> konusuna gidecek</i>", url(p))
         if not ok and LIVE and ONLY_STOCKS:               # konu silinmişse yenisi açılır; Sohbet'e düşmez
             print(f"{name} konusuna gönderilemedi.")
-            if "thread not found" in LAST_ERROR and (made := create_topic(chat, name)):
-                if name in stocks:
-                    stocks[name] = made
-                state.setdefault("topics" if name in stocks else "markets", {})[name] = made
+            if name in stocks and "thread not found" in LAST_ERROR and (made := create_topic(chat, name)):
+                stocks[name] = made
+                state.setdefault("topics", {})[name] = made
                 save_state(STATE, state)
                 ok = send(chat, str(made), text, url(p))
         elif not ok and LIVE and thread != DEFAULT[1]:      # konu kapanmış/silinmiş olabilir
