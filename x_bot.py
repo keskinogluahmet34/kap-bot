@@ -3,7 +3,8 @@
 Yeni paylaşımlar HACİM STRATEJİ grubundaki ilgili konuya gider. İlk çalışmada eski gönderiler
 paylaşılmaz; yalnızca konu ayrımı listesi kendi grubumuza gelir.
 Konusu olmayan bir hisse yazılırsa o hissenin konusu açılır ve numarası state dosyasında saklanır.
-Yalnızca bağlantı paylaşılır, metin kopyalanmaz. Yanıtlar ve yeniden paylaşımlar alınmaz.
+Yalnızca bağlantı paylaşılır, metin kopyalanmaz. Yalnızca hisse kodu geçen paylaşımlar gruba gider;
+yanıtlar, yeniden paylaşımlar, başkasının gönderisine yazılan alıntılar ve hisse geçmeyen paylaşımlar gönderilmez.
 
 Ayarlar:
   X_BEARER_TOKEN  X geliştirici anahtarı (yoksa adım atlanır, ücret oluşmaz)
@@ -23,6 +24,7 @@ from common import ISTANBUL, SEND_DELAY, env, load_state, save_state
 STATE = "state_x.json"
 LIVE = True                   # False: yalnız kendi grubumuza, konu adını yazarak
 ACCOUNT = "kanali2263"
+ONLY_STOCKS = True            # False: hisse geçmeyenler de TOPICS / Sohbet konularına gider
 TRIAL_THREAD = "3"            # kendi grubumuzdaki deneme konusu
 FIRST_COUNT = 50              # ilk çalışmada konu ayrımını görmek için okunacak gönderi
 DAILY_LIMIT = 100             # bir günde okunacak en çok gönderi (yaklaşık 0,50 dolar)
@@ -134,7 +136,11 @@ def api(path: str, **params) -> dict:
     return r.json()
 
 
+LAST_ERROR = ""
+
+
 def send(chat: str, thread: str, text: str, preview: str = "") -> bool:
+    global LAST_ERROR
     body = {"chat_id": chat, "message_thread_id": int(thread), "text": text, "parse_mode": "HTML",
             "link_preview_options": {"url": preview} if preview else {"is_disabled": True}}
     for _ in range(3):
@@ -143,9 +149,21 @@ def send(chat: str, thread: str, text: str, preview: str = "") -> bool:
             break
         time.sleep(r.json().get("parameters", {}).get("retry_after", 10) + 1)
     time.sleep(SEND_DELAY)
+    LAST_ERROR = "" if r.ok else r.json().get("description", "")
     if not r.ok:
-        print("Telegram:", r.status_code, r.json().get("description", ""))
+        print("Telegram:", r.status_code, LAST_ERROR)
     return r.ok
+
+
+def to_others(p: dict) -> bool:
+    """Başkasına yazılmış mı: @ ile başlayan ya da başkasının gönderisini alıntılayan paylaşım. Kendi alıntıları sayılmaz."""
+    if (p.get("text") or "").lstrip().startswith("@") or p.get("in_reply_to_user_id"):
+        return True
+    if not any(x.get("type") == "quoted" for x in p.get("referenced_tweets") or []):
+        return False
+    links = [u.get("expanded_url") or "" for box in (p, p.get("note_tweet") or {}) for u in (box.get("entities") or {}).get("urls") or []]
+    owners = [m.group(1).lower() for x in links if (m := re.search(r"(?:twitter|x)\.com/(\w+)/status/", x))]
+    return any(o != ACCOUNT.lower() for o in owners) or not owners
 
 
 def main() -> None:
@@ -162,7 +180,7 @@ def main() -> None:
         state["user_id"] = api(f"users/by/username/{ACCOUNT}")["data"]["id"]
         save_state(STATE, state)
     first = "since_id" not in state
-    params = {"exclude": "replies,retweets", "tweet.fields": "note_tweet", "max_results": FIRST_COUNT if first else 20}
+    params = {"exclude": "replies,retweets", "tweet.fields": "note_tweet,entities,referenced_tweets,in_reply_to_user_id", "max_results": FIRST_COUNT if first else 20}
     if not first:
         params["since_id"] = state["since_id"]
     posts = api(f"users/{state['user_id']}/tweets", **params).get("data", [])
@@ -194,6 +212,11 @@ def main() -> None:
         print("FX_EXTRA yok, X paylaşımı gönderilemedi.")
         return
     for p in posts:
+        if to_others(p):
+            print("X: başkasına yazılmış, gönderilmedi.")
+            state["since_id"] = p["id"]
+            save_state(STATE, state)
+            continue
         name, thread, _ = route(full(p), stocks)
         code = "" if name in stocks else new_stock(full(p), codes, stocks)
         if code and LIVE and (made := create_topic(chat, code)):
@@ -201,10 +224,22 @@ def main() -> None:
             stocks[code] = made
             state.setdefault("topics", {})[code] = made
             save_state(STATE, state)
+        if ONLY_STOCKS and name not in stocks:
+            print(f"X: hisse geçmiyor ya da {code} konusu açılamadı, gönderilmedi." if code else "X: hisse geçmiyor, gönderilmedi.")
+            state["since_id"] = p["id"]
+            save_state(STATE, state)
+            continue
         text = f'<a href="{url(p)}">Bobo X’te paylaştı</a>'
         ok = send(chat, str(thread), text, url(p)) if LIVE else \
             send(chat, TRIAL_THREAD, f"{text}\n<i>deneme: Hacim’de <b>{name}</b> konusuna gidecek</i>", url(p))
-        if not ok and LIVE and thread != DEFAULT[1]:      # konu kapanmış/silinmiş olabilir
+        if not ok and LIVE and ONLY_STOCKS:               # hissenin konusu silinmişse yenisi açılır; Sohbet'e düşmez
+            print(f"{name} konusuna gönderilemedi.")
+            if "thread not found" in LAST_ERROR and (made := create_topic(chat, name)):
+                stocks[name] = made
+                state.setdefault("topics", {})[name] = made
+                save_state(STATE, state)
+                ok = send(chat, str(made), text, url(p))
+        elif not ok and LIVE and thread != DEFAULT[1]:      # konu kapanmış/silinmiş olabilir
             print(f"{name} konusuna gönderilemedi, {DEFAULT[0]} konusu deneniyor.")
             ok = send(chat, str(DEFAULT[1]), text, url(p))
         if not ok:
