@@ -2,7 +2,7 @@
 
 - ABD ham petrol stokları (EIA)             -> FX konusu
 - TCMB rezervleri, faiz kararı ve enflasyon -> Piyasa Yorumu konusu (tek büyük rakamlı kart)
-- CLAIMS_DAYS günlerinde ABD haftalık işsizlik başvuruları: duyuru, 1 saat önce hatırlatma, sonuç (DOL) -> FX konusu
+- Her hafta ABD haftalık işsizlik başvuruları: 09:00 duyuru, 1 saat önce hatırlatma, sonuç (DOL) -> FX konusu
 - Gün sonu kapanışı: rakamlar elle kapanis.json'a yazılır  -> Piyasa Yorumu konusu
 Net rezerv TCMB EVDS'den okunur (EVDS_API_KEY; yoksa ya da okunamazsa kart net rezerv satırı olmadan gider).
 Grup numarası FX_EXTRA'dan okunur. İlk çalışmada yayındaki son veri "gönderilmiş" sayılır.
@@ -25,7 +25,6 @@ from weekly_fx import render, send_photo
 
 STATE = "state_hacim_veri.json"
 FX_THREAD, COMMENT_THREAD = "91", "5949"
-CLAIMS_DAYS = {"2026-12-31"}   # istenen günler; her hafta için genişletilebilir
 OIL_URL = "https://ir.eia.gov/wpsr/psw00.csv"
 RESERVES_URL = fx.TCMB + "Istatistikler/Odemeler+Dengesi+ve+Ilgili+Istatistikler/Uluslararasi+Rezervler+ve+Doviz+Likiditesi"
 
@@ -320,15 +319,18 @@ def main(now: datetime | None = None) -> None:
             handle("kapanis", d["tarih"], COMMENT_THREAD, lambda: closing_message(d))
 
     def do_claims():
-        if str(now.date()) not in CLAIMS_DAYS:
-            return
+        if any("Unemployment Claims" in e["title"] and datetime.fromisoformat(e["time"]).astimezone(ISTANBUL).date() == now.date()
+               for e in load_state("state_fx.json").get("ff_high", [])):
+            return                                             # bu hafta fx_bot.py gönderiyor, ikinci kez gitmesin
         for e in add_forecasts([unpack(x) for x in load_state("state_official.json").get("events", {}).values()]):
             if e["title"] != "Haftalık İşsizlik Başvuruları" or e["time"].astimezone(ISTANBUL).date() != now.date():
                 continue
             day, cols, vals = str(now.date()), ["Beklenti", "Önceki"], [f"<b>{cell(e['forecast'])}</b>", f"<b>{cell(e['previous'])}</b>"]
-            tail = f"Beklenti {html.escape(e['forecast'] or '—')} · Önceki {html.escape(e['previous'])}"
+            if not e["forecast"]:
+                cols, vals = cols[1:], vals[1:]
+            tail = f"Beklenti {html.escape(e['forecast'])} · " * bool(e["forecast"]) + f"Önceki {html.escape(e['previous'])}"
             name = "<b>ABD Haftalık İşsizlik Başvuruları</b>"
-            if now < e["time"] - timedelta(hours=1):
+            if 9 <= now.hour and now < e["time"] - timedelta(hours=1):
                 state.setdefault("basvuru_duyuru", "")
                 handle("basvuru_duyuru", day, FX_THREAD, lambda: (
                     values_card("FX · BUGÜN", "Günün Verisi", [e], cols, lambda _: vals),
