@@ -1,5 +1,5 @@
 {
-  "last_index": 1720431,
+  "last_index": 1720436,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -131,6 +131,13 @@
     ]
   },
   "fin_queue": [],
-  "digest": [],
+  "digest": [
+    {
+      "kind": "important",
+      "code": "ASELS",
+      "index": 1720436,
+      "text": "Yönetim değişikliği: Organizasyon Değişikliği ve Genel Müdür Yardımcısı Ataması"
+    }
+  ],
   "digest_date": "2026-12-31"
 }
