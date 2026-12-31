@@ -1,5 +1,5 @@
 {
-  "last_index": 1720330,
+  "last_index": 1720337,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -161,6 +161,12 @@
       "code": "AKCNS",
       "index": 1720328,
       "text": "-"
+    },
+    {
+      "kind": "license",
+      "code": "TRGYO",
+      "index": 1720336,
+      "text": "Samsun'da geliştirilen projeye ilişkin ruhsat alımı Hk."
     }
   ],
   "digest_date": "2026-12-30"
