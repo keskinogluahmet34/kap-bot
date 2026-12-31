@@ -1,5 +1,5 @@
 {
-  "last_index": 1719891,
+  "last_index": 1719897,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -149,6 +149,12 @@
       "code": "AKBNK",
       "index": 1719833,
       "text": "Yurt Dışı İpotek Teminatlı Menkul Kıymet İzin Yenilemesine İlişkin SPK İzni"
+    },
+    {
+      "kind": "debt",
+      "code": "HALKB",
+      "index": 1719894,
+      "text": "Borçlanma Aracı İhracının İtfası"
     }
   ],
   "digest_date": "2026-12-30"
