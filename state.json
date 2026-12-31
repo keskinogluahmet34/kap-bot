@@ -1,5 +1,5 @@
 {
-  "last_index": 1719832,
+  "last_index": 1719834,
   "bist100": [
     "BINHO",
     "AGHOL",
@@ -143,6 +143,12 @@
       "code": "ECILC",
       "index": 1719734,
       "text": "Bağlı Ortaklığımız Gensenta İlaç Sanayi ve Ticaret A.Ş.'nin Yatırımına İlişkin Güncel Bilgi"
+    },
+    {
+      "kind": "debt",
+      "code": "AKBNK",
+      "index": 1719833,
+      "text": "Yurt Dışı İpotek Teminatlı Menkul Kıymet İzin Yenilemesine İlişkin SPK İzni"
     }
   ],
   "digest_date": "2026-12-30"
