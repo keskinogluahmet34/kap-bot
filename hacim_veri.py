@@ -1,7 +1,7 @@
 """Hacim Strateji grubuna resmi kaynaktan veri: yalnızca yeni veri yayımlanınca tek mesaj.
 
 - ABD ham petrol stokları (EIA)             -> FX konusu
-- TCMB rezervleri, faiz kararı ve enflasyon -> Piyasa Yorumu konusu (tek büyük rakamlı kart)
+- TCMB rezervleri, faiz kararı, enflasyon ve aylık işsizlik (TÜİK, EVDS üzerinden) -> Piyasa Yorumu konusu (tek büyük rakamlı kart)
 - Her hafta ABD haftalık işsizlik başvuruları: 09:00 duyuru, 1 saat önce hatırlatma, sonuç (DOL) -> FX konusu
 - Gün sonu kapanışı: rakamlar elle kapanis.json'a yazılır  -> Piyasa Yorumu konusu
 Net rezerv TCMB EVDS'den okunur (EVDS_API_KEY; yoksa ya da okunamazsa kart net rezerv satırı olmadan gider).
@@ -193,6 +193,56 @@ def inflation() -> dict:
             "old": show(cpi[1][1]), "old_period": cpi[1][0], "up": float(annual) - float(cpi[1][1])}
 
 
+JOBS = {"rate": "TP.MEA.TOPLAM.TIG08", "count": "TP.MEA.TOPLAM.TIG04", "young": "TP.MEA.TOPLAM.08",
+        "women": "TP.MEA.KADIN.TIG08", "men": "TP.MEA.ERKEK.TIG08"}      # mevsim etkisinden arındırılmış
+
+
+def jobs_ready(last: str, now: datetime) -> bool:
+    """Veri izleyen ayın sonuna doğru 10:00'da çıkar; o günden itibaren bakılır (öğlene kadar sık, sonra saatte bir)."""
+    y, m = map(int, last.split("-"))
+    first = date(y + m // 12, m % 12 + 1, 25)
+    return now.date() >= first and 10 <= now.hour < 22 and (now.hour < 12 or now.minute < 6 or last == "2026-10")
+
+
+def jobs(now: datetime) -> dict | None:
+    """Son iki ayın işgücü verisi; serilerden biri henüz güncellenmediyse None."""
+    start = now.date() - timedelta(days=150)
+    r = requests.get(f"https://evds3.tcmb.gov.tr/igmevdsms-dis/series={'-'.join(JOBS.values())}&startDate={start:%d-%m-%Y}&endDate={now:%d-%m-%Y}&type=json",
+                     headers={**fx.UA, "key": env("EVDS_API_KEY")}, timeout=40)
+    r.raise_for_status()
+    rows = {}
+    for x in r.json()["items"]:
+        y, m = map(int, x["Tarih"].split("-")[:2])
+        values = {k: x.get(s.replace(".", "_")) for k, s in JOBS.items()}
+        if values["rate"]:
+            rows[f"{y}-{m:02d}"] = values
+    last, old = sorted(rows)[-1], sorted(rows)[-2]
+    if not all(rows[last].values()) or not all(rows[old].values()):
+        return None
+    return {"period": last, "old_period": old, "new": {k: float(v) for k, v in rows[last].items()}, "old": {k: float(v) for k, v in rows[old].items()}}
+
+
+def people(thousands: float) -> str:
+    n = round(thousands)
+    return (f"{n // 1000} milyon " if n >= 1000 else "") + (f"{n % 1000} bin" if n % 1000 else "")
+
+
+def jobs_message(d: dict, today: date) -> tuple[str, str]:
+    name = {i: m for m, i in fx.TR_MONTHS.items()}
+    month, old_month = (name[int(d[k][5:])] for k in ("period", "old_period"))
+    new, old = d["new"], d["old"]
+    show = lambda src, k: "%" + number(src[k])
+    diff, people_diff = round(new["rate"] - old["rate"], 1), round(new["count"]) - round(old["count"])
+    rate = (f"{old_month} ayında {show(old, 'rate')} olan oran {show(new, 'rate')} seviyesine {'yükseldi' if diff > 0 else 'geriledi'}."
+            if diff else f"Oran {old_month} ayına göre değişmedi.")
+    count = f"İşsiz sayısı bir ayda {people(abs(people_diff)).strip()} {'artarak' if people_diff > 0 else 'azalarak'} {people(new['count']).strip()} oldu." if people_diff else ""
+    page = poster(today, f"{month} ayı işsizlik oranı", show(new, "rate"), f"{rate} {count}".strip(),
+                  [(t, show(new, k), f"{old_month}: {show(old, k)}") for t, k in (("Genç (15-24)", "young"), ("Kadın", "women"), ("Erkek", "men"))],
+                  "TÜİK · mevsim etkisinden arındırılmış")
+    return page, (f"📊 <b>Türkiye İşsizlik Oranı · {month}</b>\n<b>{show(new, 'rate')}</b> (önceki {show(old, 'rate')})"
+                  f" · Genç: {show(new, 'young')} · Kadın: {show(new, 'women')} · Erkek: {show(new, 'men')}")
+
+
 def next_meeting(now: datetime) -> str:
     try:
         start = datetime(now.year, now.month, now.day, tzinfo=ISTANBUL)
@@ -312,6 +362,11 @@ def main(now: datetime | None = None) -> None:
         d, monthly = inflation(), today_event(now, "TÜFE (aylık)", 12)
         handle("enflasyon", d["period"], COMMENT_THREAD, lambda: inflation_message(d, now, monthly["forecast"] if monthly else ""))
 
+    def do_jobs():
+        state.setdefault("issizlik", "2026-10")
+        if env("EVDS_API_KEY") and jobs_ready(state["issizlik"], now) and (d := jobs(now)) and d["period"] > state["issizlik"]:
+            handle("issizlik", d["period"], COMMENT_THREAD, lambda: jobs_message(d, now.date()))
+
     def do_closing():
         d = load_state(CLOSING)
         if d.get("tarih") == str(now.date()):                  # yalnız bugünün kapanışı, günde bir kez
@@ -348,7 +403,7 @@ def main(now: datetime | None = None) -> None:
                         values_card("FX · SONUÇ", "Veri Açıklandı", [e], ["Açıklanan", *cols], lambda _: [f"<b>{card.esc(value)}</b>", *vals]),
                         f"📊 {name}: <b>{html.escape(value)}</b>\n{tail}"))
 
-    for job in (do_oil, do_reserves, do_rate, do_inflation, do_closing, do_claims):
+    for job in (do_oil, do_reserves, do_rate, do_inflation, do_jobs, do_closing, do_claims):
         try:
             job()
         except Exception as exc:
