@@ -2,6 +2,7 @@
 
 - ABD ham petrol stokları (EIA)             -> FX konusu
 - TCMB rezervleri, faiz kararı ve enflasyon -> Piyasa Yorumu konusu (tek büyük rakamlı kart)
+- CLAIMS_DAYS günlerinde ABD haftalık işsizlik başvuruları: duyuru, 1 saat önce hatırlatma, sonuç (DOL) -> FX konusu
 - Gün sonu kapanışı: rakamlar elle kapanis.json'a yazılır  -> Piyasa Yorumu konusu
 Net rezerv TCMB EVDS'den okunur (EVDS_API_KEY; yoksa ya da okunamazsa kart net rezerv satırı olmadan gider).
 Grup numarası FX_EXTRA'dan okunur. İlk çalışmada yayındaki son veri "gönderilmiş" sayılır.
@@ -19,11 +20,12 @@ import requests
 import card
 import official_fx as fx
 from common import ISTANBUL, _send, env, load_state, save_state
-from official_bot import FORECASTS, move, unpack
+from official_bot import FORECASTS, add_forecasts, cell, move, unpack, values_card
 from weekly_fx import render, send_photo
 
 STATE = "state_hacim_veri.json"
 FX_THREAD, COMMENT_THREAD = "91", "5949"
+CLAIMS_DAYS = {"2026-12-31"}   # istenen günler; her hafta için genişletilebilir
 OIL_URL = "https://ir.eia.gov/wpsr/psw00.csv"
 RESERVES_URL = fx.TCMB + "Istatistikler/Odemeler+Dengesi+ve+Ilgili+Istatistikler/Uluslararasi+Rezervler+ve+Doviz+Likiditesi"
 
@@ -317,7 +319,34 @@ def main(now: datetime | None = None) -> None:
             state.setdefault("kapanis", "")
             handle("kapanis", d["tarih"], COMMENT_THREAD, lambda: closing_message(d))
 
-    for job in (do_oil, do_reserves, do_rate, do_inflation, do_closing):
+    def do_claims():
+        if str(now.date()) not in CLAIMS_DAYS:
+            return
+        for e in add_forecasts([unpack(x) for x in load_state("state_official.json").get("events", {}).values()]):
+            if e["title"] != "Haftalık İşsizlik Başvuruları" or e["time"].astimezone(ISTANBUL).date() != now.date():
+                continue
+            day, cols, vals = str(now.date()), ["Beklenti", "Önceki"], [f"<b>{cell(e['forecast'])}</b>", f"<b>{cell(e['previous'])}</b>"]
+            tail = f"Beklenti {html.escape(e['forecast'] or '—')} · Önceki {html.escape(e['previous'])}"
+            name = "<b>ABD Haftalık İşsizlik Başvuruları</b>"
+            if now < e["time"] - timedelta(hours=1):
+                state.setdefault("basvuru_duyuru", "")
+                handle("basvuru_duyuru", day, FX_THREAD, lambda: (
+                    values_card("FX · BUGÜN", "Günün Verisi", [e], cols, lambda _: vals),
+                    f"📅 Bugün <b>{e['time'].astimezone(ISTANBUL):%H:%M}</b> {name}\n{tail}"))
+            elif e["time"] - timedelta(hours=1) <= now < e["time"]:
+                state.setdefault("basvuru_hatirlatma", "")
+                handle("basvuru_hatirlatma", day, FX_THREAD, lambda: (
+                    values_card("FX · HATIRLATMA", "Yaklaşan Veri", [e], cols, lambda _: vals),
+                    f"⏰ <b>{e['time'].astimezone(ISTANBUL):%H:%M}</b> {name}\n{tail}"))
+            elif e["time"] <= now < e["time"] + timedelta(hours=6) and state.get("basvuru_sonuc") != day:
+                value, period = fx.claims_value()
+                if value and e["period"] and period != e["period"]:
+                    state.setdefault("basvuru_sonuc", "")
+                    handle("basvuru_sonuc", day, FX_THREAD, lambda: (
+                        values_card("FX · SONUÇ", "Veri Açıklandı", [e], ["Açıklanan", *cols], lambda _: [f"<b>{card.esc(value)}</b>", *vals]),
+                        f"📊 {name}: <b>{html.escape(value)}</b>\n{tail}"))
+
+    for job in (do_oil, do_reserves, do_rate, do_inflation, do_closing, do_claims):
         try:
             job()
         except Exception as exc:
