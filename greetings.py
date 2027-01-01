@@ -19,8 +19,11 @@ LATE_HOURS = 3
 # haftanın günü (0 = pazartesi), saat, mesaj
 MESSAGES = [
     (0, 8, "Merhaba Hacim Strateji ailesi 🌸 huzurlu ve bol kazançlı bir hafta olsun ⚡"),
-    (4, 18, "Sevdiklerinizle geçireceğiniz huzurlu bir haftasonu olsun 💫🧚"),
+    (4, 18, "Sevdiklerinizle geçireceğiniz huzurlu bir hafta sonu olsun 💫🧚"),
 ]
+
+# yalnız o güne özel mesaj; aynı günün sabit mesajının yerine gider
+SPECIAL = {"2027-01-01": "Yeni yılın ilk hafta sonu sevdiklerinizle huzurlu geçsin 💫🧚"}
 
 
 def call(method: str, **data) -> dict:
@@ -57,7 +60,7 @@ def main() -> None:
             continue
         if state.get(str(weekday)) == str(now.date()):
             continue
-        result = send(text, chat)
+        result = send(SPECIAL.get(str(now.date()), text), chat)
         if result != "failed":            # yanlış konuysa da aynı gün tekrar deneme
             state[str(weekday)] = str(now.date())
             save_state(STATE, state)
