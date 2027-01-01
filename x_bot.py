@@ -69,27 +69,33 @@ DEFAULT = ("Sohbet", 14)
 
 
 def all_codes(state: dict) -> set[str]:
-    """Borsadaki tüm hisse kodları (KAP endeks sayfası, haftada bir yenilenir)."""
+    """Hisse kodları (KAP, haftada bir). state["codes"]: endekstekiler; state["codes_marked"]: KAP'taki diğer şirketler,
+    içlerinde günlük kelimeler (DENIZ, KENT) ve borsada olmayanlar da var, yalnız # / $ ile yazılırsa sayılır."""
     week = f"{datetime.now(ISTANBUL):%G-%V}"
-    if state.get("codes_week") != week:
+    if state.get("codes_week") != week or not state.get("codes_marked"):
         try:
-            r = requests.get("https://www.kap.org.tr/tr/Endeksler", headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
-            r.raise_for_status()
-            codes = sorted(set(re.findall(r'"stockCode":"([A-Z0-9]{4,6})"', r.text.replace('\\"', '"'))))
-            if len(codes) > 300:
-                state.update(codes=codes, codes_week=week)
+            found = []
+            for page in ("Endeksler", "bist-sirketler"):
+                r = requests.get(f"https://www.kap.org.tr/tr/{page}", headers={"User-Agent": "Mozilla/5.0"}, timeout=40)
+                r.raise_for_status()
+                lists = re.findall(r'"stockCode":"([A-Z0-9, ]+)"', r.text.replace('\\"', '"'))
+                found.append({c.strip() for x in lists for c in x.split(",") if 4 <= len(c.strip()) <= 6})
+            if all(len(c) > 300 for c in found):
+                state.update(codes=sorted(found[0]), codes_marked=sorted(found[1] - found[0]), codes_week=week)
         except Exception as exc:
             print(f"Hisse listesi alınamadı: {type(exc).__name__}")
     return set(state.get("codes", [])) | {"SEKUR"}      # endeks sayfasında olmayan, daha önce konusu açılmış hisse
 
 
-def new_stock(text: str, codes: set[str], known: dict) -> str:
+def new_stock(text: str, codes: set[str], known: dict, marked: set[str] = frozenset()) -> str:
     """Konusu olmayan hisse kodu. Yanlışlıkla konu açmamak için kod # / $ ile ya da büyük harfle yazılmış olmalı."""
     clean = re.sub(r"https?://\S+", " ", text)
     letters = [c for c in re.sub(r"[#$]\w+", "", clean) if c.isalpha()]
     shouting = len(letters) > 12 and sum(c.isupper() for c in letters) > 0.6 * len(letters)   # hepsi büyük yazılmış cümle
     for m in re.finditer(r"(?<![A-Za-zÇĞİÖŞÜçğıöşü0-9#$])([#$]?)([A-Za-z0-9]{4,6})(?![A-Za-zÇĞİÖŞÜçğıöşü0-9])", clean):
         mark, code = m.groups()
+        if mark and code.upper() in marked and code.upper() not in known:
+            return code.upper()
         if code.upper() in codes and code.upper() not in known and code.upper() not in ("ALTIN", *MARKETS) and (mark or (code.isupper() and not shouting)):
             return code.upper()
     return ""
@@ -156,15 +162,16 @@ def send(chat: str, thread: str, text: str, preview: str = "") -> bool:
     return r.ok
 
 
-def to_others(p: dict) -> bool:
+def to_others(p: dict, state: dict) -> bool:
     """Başkasına yazılmış mı: @ ile başlayan ya da başkasının gönderisini alıntılayan paylaşım. Kendi alıntıları sayılmaz."""
     if (p.get("text") or "").lstrip().startswith("@") or p.get("in_reply_to_user_id"):
         return True
-    if not any(x.get("type") == "quoted" for x in p.get("referenced_tweets") or []):
-        return False
-    links = [u.get("expanded_url") or "" for box in (p, p.get("note_tweet") or {}) for u in (box.get("entities") or {}).get("urls") or []]
-    owners = [m.group(1).lower() for x in links if (m := re.search(r"(?:twitter|x)\.com/(\w+)/status/", x))]
-    return any(o != ACCOUNT.lower() for o in owners) or not owners
+    for ref in p.get("referenced_tweets") or []:
+        if ref.get("type") == "quoted":               # sahibi gönderide yazmaz, ayrıca sorulur (1 okuma ücreti)
+            state["read"] += 1
+            quoted = api(f"tweets/{ref['id']}", **{"tweet.fields": "author_id"}).get("data") or {}
+            return quoted.get("author_id") != state["user_id"]
+    return False
 
 
 def main() -> None:
@@ -213,13 +220,15 @@ def main() -> None:
         print("FX_EXTRA yok, X paylaşımı gönderilemedi.")
         return
     for p in posts:
-        if to_others(p):
+        if p["id"] in state.get("sent", []):
+            continue
+        if to_others(p, state):
             print("X: başkasına yazılmış, gönderilmedi.")
             state["since_id"] = p["id"]
             save_state(STATE, state)
             continue
         name, thread, _ = route(full(p), stocks)
-        code = "" if name in stocks else new_stock(full(p), codes, stocks)
+        code = "" if name in stocks else new_stock(full(p), codes, stocks, set(state.get("codes_marked", [])))
         if code and LIVE and (made := create_topic(chat, code)):
             name, thread = code, made
             stocks[code] = made
@@ -246,6 +255,7 @@ def main() -> None:
         if not ok:
             break
         state["since_id"] = p["id"]
+        state["sent"] = [*state.get("sent", []), p["id"]][-50:]
         save_state(STATE, state)
 
 
