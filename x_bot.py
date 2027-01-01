@@ -230,7 +230,7 @@ def main() -> None:
             state["since_id"] = p["id"]
             save_state(STATE, state)
             continue
-        text = f'<a href="{url(p)}">Bobo X’te paylaştı</a>'
+        text = url(p)                                 # yalnız bağlantı; önizlemeyi Telegram gösterir
         ok = send(chat, str(thread), text, url(p)) if LIVE else \
             send(chat, TRIAL_THREAD, f"{text}\n<i>deneme: Hacim’de <b>{name}</b> konusuna gidecek</i>", url(p))
         if not ok and LIVE and ONLY_STOCKS:               # konu silinmişse yenisi açılır; Sohbet'e düşmez
