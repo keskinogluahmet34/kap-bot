@@ -219,6 +219,8 @@ def main() -> None:
         return
     for p in posts:
         if p["id"] in state.get("sent", []):
+            state["since_id"] = p["id"]
+            save_state(STATE, state)
             continue
         name, thread, _ = route(full(p), stocks)
         code = "" if name in stocks else new_stock(full(p), codes, stocks, set(state.get("codes_marked", [])))
