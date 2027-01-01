@@ -1,0 +1,18 @@
+name: X alinti denemesi
+on:
+  push:
+    branches: [claude/haftalik-takvim]
+    paths: [.github/workflows/tek_sefer.yml]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          FX_THREAD_ID: ${{ secrets.FX_THREAD_ID }}
+          FX_EXTRA: ${{ secrets.FX_EXTRA }}
+          X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+        run: pip install -q requests; python3 tek_sefer.py
+# 1798797025
