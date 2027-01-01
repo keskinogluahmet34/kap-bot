@@ -4,11 +4,9 @@ Yeni paylaşımlar HACİM STRATEJİ grubundaki ilgili konuya gider. İlk çalı�
 paylaşılmaz; yalnızca konu ayrımı listesi kendi grubumuza gelir.
 Konusu olmayan bir hisse yazılırsa o hissenin konusu açılır ve numarası state dosyasında saklanır.
 Yalnızca bağlantı paylaşılır, metin kopyalanmaz. Gruba yalnızca hisse kodu ya da MARKETS'teki
-piyasalardan biri (BIST 100, altın, gümüş, dolar, kripto) geçen paylaşımlar gider; yanıtlar, yeniden paylaşımlar,
-başkasının gönderisine yazılan alıntılar ve bunların geçmediği paylaşımlar gönderilmez.
-
-Ayarlar:
-  X_BEARER_TOKEN  X geliştirici anahtarı (yoksa adım atlanır, ücret oluşmaz)
+piyasalardan biri (BIST 100, altın, gümüş, dolar, kripto) geçen paylaşımlar gider. Hisse kodu geçen paylaşım,
+başkasının gönderisini alıntılasa da gider; piyasa paylaşımlarında başkasına yazılanlar gönderilmez.
+Yanıtlar ve yeniden paylaşımlar hiç okunmaz.
 """
 
 from __future__ import annotations
@@ -62,7 +60,7 @@ TOPICS = [
     ("XU100", 193, ["xu100", "xu030", "bist", "bist100", "bist30", "endeks", "endekste", "endeksi"]),
     ("Crypto", 115, ["bitcoin", "btc", "ethereum", "eth", "kripto", "altcoin", "coin", "solana"]),
     ("FX", 91, ["dolar", "euro", "usdtry", "eurusd", "parite", "petrol", "brent",
-                "altın", "altında", "ons", "xauusd", "gümüş", "gümüşte", "xagusd"]),
+                "altın", "ons", "xauusd", "gümüş", "gümüşte", "xagusd"]),
     ("Haber Akışı", 2, ["son dakika", "savaş", "trump", "saldırı", "ateşkes"]),
 ]
 DEFAULT = ("Sohbet", 14)
@@ -222,11 +220,6 @@ def main() -> None:
     for p in posts:
         if p["id"] in state.get("sent", []):
             continue
-        if to_others(p, state):
-            print("X: başkasına yazılmış, gönderilmedi.")
-            state["since_id"] = p["id"]
-            save_state(STATE, state)
-            continue
         name, thread, _ = route(full(p), stocks)
         code = "" if name in stocks else new_stock(full(p), codes, stocks, set(state.get("codes_marked", [])))
         if code and LIVE and (made := create_topic(chat, code)):
@@ -236,6 +229,11 @@ def main() -> None:
             save_state(STATE, state)
         if ONLY_STOCKS and name not in stocks and name not in MARKETS:
             print(f"X: hisse geçmiyor ya da {code} konusu açılamadı, gönderilmedi." if code else "X: hisse ya da piyasa geçmiyor, gönderilmedi.")
+            state["since_id"] = p["id"]
+            save_state(STATE, state)
+            continue
+        if name not in stocks and to_others(p, state):
+            print("X: başkasına yazılmış, gönderilmedi.")
             state["since_id"] = p["id"]
             save_state(STATE, state)
             continue
