@@ -366,7 +366,7 @@ def classify(row: dict) -> tuple[str, str]:
         return "instant", "🤝 Pay alım teklifi"
     if has(both, CONTROL_WORDS):
         return "instant", "🤝 Yönetim kontrolü"
-    if (("özel durum" in subject or "yönetim" in subject) and has(summary, MGMT_WORDS)
+    if (("özel durum" in subject or "yönetim" in subject) and has(re.sub(r"(?:genel müdür|gmy)[\s-]*yardımcı\w*", "", summary), MGMT_WORDS)   # yardımcı atamaları hariç
             and has(summary, MGMT_EVENT) and "bağımsız" not in summary and "komite" not in summary):
         return "instant", "👔 Yönetim değişikliği"
     if ("özel durum" in subject or "yeni iş" in subject or "söylenti" in subject) and has(summary, CANCEL_WORDS):
