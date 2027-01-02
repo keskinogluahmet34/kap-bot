@@ -265,7 +265,7 @@ def inflation_message(d: dict, now: datetime, forecast: str = "") -> tuple[str, 
                   + (f" (beklenti {html.escape(forecast)})" if forecast else "") + (f" · Yıllık Yİ-ÜFE: {d['ppi']}" if d["ppi"] else ""))
 
 
-def inflation_preview(annual: dict, monthly: dict, now: datetime) -> tuple[str, str]:
+def inflation_preview(annual: dict, monthly: dict, now: datetime, survey: bool = True) -> tuple[str, str]:
     """Açıklamadan bir gün önceki kart; rakamlar resmi takvimdeki TCMB anketi beklentisi ve önceki veri."""
     day = annual["time"].astimezone(ISTANBUL)
     name = {i: m for m, i in fx.TR_MONTHS.items()}
@@ -274,7 +274,7 @@ def inflation_preview(annual: dict, monthly: dict, now: datetime) -> tuple[str, 
     page = poster(now.date(), f"Yarın {day:%H:%M}'da {new} enflasyonu açıklanıyor", annual["forecast"],
                   f"Yıllık enflasyon beklentisi. {old} ayında {annual['previous']} olarak açıklanmıştı.",
                   [("Önceki yıllık", annual["previous"], old), ("Aylık beklenti", monthly["forecast"], new), ("Önceki aylık", monthly["previous"], old)],
-                  "TÜİK · beklenti: TCMB anketi", next_meeting(now))
+                  "TÜİK · beklenti: " + ("TCMB anketi" if survey else "piyasa ortalaması"), next_meeting(now))
     return page, (f"📅 <b>Yarın {day:%H:%M} · {new} enflasyonu</b>\nYıllık beklenti: <b>{html.escape(annual['forecast'])}</b> (önceki {html.escape(annual['previous'])})"
                   + (f" · Aylık beklenti: <b>{html.escape(monthly['forecast'])}</b> (önceki {html.escape(monthly['previous'])})" if monthly["forecast"] else ""))
 
@@ -382,10 +382,12 @@ def main(now: datetime | None = None) -> None:
             return
         tomorrow = {e["title"]: e for e in map(unpack, load_state("state_official.json").get("events", {}).values())
                     if e["currency"] == "TRY" and e["time"].astimezone(ISTANBUL).date() == now.date() + timedelta(days=1)}
+        survey = bool(tomorrow.get("TÜFE (yıllık)", {}).get("forecast"))      # yoksa onaylanan rakam beklenti.json'dan gelir
+        tomorrow = {e["title"]: e for e in add_forecasts(list(tomorrow.values()))}
         annual, monthly = tomorrow.get("TÜFE (yıllık)"), tomorrow.get("TÜFE (aylık)")
         if annual and monthly and annual["forecast"]:
             state.setdefault("enflasyon_on", "")
-            handle("enflasyon_on", str(annual["time"].astimezone(ISTANBUL).date()), COMMENT_THREAD, lambda: inflation_preview(annual, monthly, now))
+            handle("enflasyon_on", str(annual["time"].astimezone(ISTANBUL).date()), COMMENT_THREAD, lambda: inflation_preview(annual, monthly, now, survey))
 
     def do_jobs():
         state.setdefault("issizlik", "2026-10")
