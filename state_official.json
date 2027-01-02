@@ -12,9 +12,37 @@
       "ref": [
         "claims_value"
       ]
+    },
+    "2027-01-04 10:00|TRY|TÜFE (yıllık)": {
+      "time": "2027-01-04T10:00:00+03:00",
+      "currency": "TRY",
+      "title": "TÜFE (yıllık)",
+      "stars": 3,
+      "forecast": "%29,93",
+      "previous": "%30,08",
+      "period": "11-2026",
+      "source": "TÜİK",
+      "ref": [
+        "cpi_tr",
+        0
+      ]
+    },
+    "2027-01-04 10:00|TRY|TÜFE (aylık)": {
+      "time": "2027-01-04T10:00:00+03:00",
+      "currency": "TRY",
+      "title": "TÜFE (aylık)",
+      "stars": 3,
+      "forecast": "%0,79",
+      "previous": "%1,11",
+      "period": "11-2026",
+      "source": "TÜİK",
+      "ref": [
+        "cpi_tr",
+        1
+      ]
     }
   },
-  "fetched": "2027-01-01T23:30:59.458063+03:00",
+  "fetched": "2027-01-02T05:35:34.063432+03:00",
   "reminded": {
     "2026-12-30 22:00|USD|FOMC Toplantı Tutanakları": "2026-12-30T21:01:22.489284+03:00",
     "2026-12-31 16:30|USD|Haftalık İşsizlik Başvuruları": "2026-12-31T15:31:04.365749+03:00"
