@@ -3,6 +3,7 @@
 - ABD ham petrol stokları (EIA)             -> FX konusu
 - TCMB rezervleri, faiz kararı, enflasyon ve aylık işsizlik (TÜİK, EVDS üzerinden) -> Piyasa Yorumu konusu (tek büyük rakamlı kart)
 - Her hafta ABD haftalık işsizlik başvuruları: 09:00 duyuru, 1 saat önce hatırlatma, sonuç (DOL) -> FX konusu
+- Enflasyondan bir gün önce 19:00: beklenti kartı (TCMB anketi) -> Piyasa Yorumu konusu
 - Gün sonu kapanışı: rakamlar elle kapanis.json'a yazılır  -> Piyasa Yorumu konusu
 Net rezerv TCMB EVDS'den okunur (EVDS_API_KEY; yoksa ya da okunamazsa kart net rezerv satırı olmadan gider).
 Grup numarası FX_EXTRA'dan okunur. İlk çalışmada yayındaki son veri "gönderilmiş" sayılır.
@@ -78,7 +79,7 @@ h1{{font-size:44px;font-weight:700;margin:26px 0 0;line-height:1.2}}.n{{font-siz
 <div class=p><div class=h><img src="{assets}/logo.png"><div>{esc(upper(tr_date(day, True)))}<small>{esc(upper(weekday))}</small></div></div>
 <div class=k>EKONOMİ GÜNDEMİ</div><h1>{esc(title)}</h1><div class=n>{esc(big)}</div><p class=t>{esc(sentence)}</p>
 <div class=g>{cells}</div>{f"<p class=u><em>Sıradaki gündem:</em> {esc(upcoming)}</p>" if upcoming else ""}</div>
-<div class=f>Hacim güzeldir,<br><em>Hacimde bizimle güzeldir.</em><p><span>Yatırım tavsiyesi değildir.</span><span>Kaynak: {esc(source)}</span></p></div></html>"""
+<div class=f>Hacim güzeldir,<br><em>Hacimde bizimle güzeldir.</em> 💫<p><span>Yatırım tavsiyesi değildir.</span><span>Kaynak: {esc(source)}</span></p></div></html>"""
 
 
 # ------------------------------------------------------------------ Petrol stokları (EIA)
@@ -264,6 +265,20 @@ def inflation_message(d: dict, now: datetime, forecast: str = "") -> tuple[str, 
                   + (f" (beklenti {html.escape(forecast)})" if forecast else "") + (f" · Yıllık Yİ-ÜFE: {d['ppi']}" if d["ppi"] else ""))
 
 
+def inflation_preview(annual: dict, monthly: dict, now: datetime) -> tuple[str, str]:
+    """Açıklamadan bir gün önceki kart; rakamlar resmi takvimdeki TCMB anketi beklentisi ve önceki veri."""
+    day = annual["time"].astimezone(ISTANBUL)
+    name = {i: m for m, i in fx.TR_MONTHS.items()}
+    month = (day.date().replace(day=1) - timedelta(days=1))
+    new, old = name[month.month], name[(month.replace(day=1) - timedelta(days=1)).month]
+    page = poster(now.date(), f"Yarın {day:%H:%M}'da {new} enflasyonu açıklanıyor", annual["forecast"],
+                  f"Yıllık enflasyon beklentisi. {old} ayında {annual['previous']} olarak açıklanmıştı.",
+                  [("Önceki yıllık", annual["previous"], old), ("Aylık beklenti", monthly["forecast"], new), ("Önceki aylık", monthly["previous"], old)],
+                  "TÜİK · beklenti: TCMB anketi", next_meeting(now))
+    return page, (f"📅 <b>Yarın {day:%H:%M} · {new} enflasyonu</b>\nYıllık beklenti: <b>{html.escape(annual['forecast'])}</b> (önceki {html.escape(annual['previous'])})"
+                  + (f" · Aylık beklenti: <b>{html.escape(monthly['forecast'])}</b> (önceki {html.escape(monthly['previous'])})" if monthly["forecast"] else ""))
+
+
 # ------------------------------------------------------------------ TCMB faiz kararı
 
 def today_event(now: datetime, title: str = "TCMB Faiz Kararı", hours: int = 6) -> dict | None:
@@ -362,6 +377,16 @@ def main(now: datetime | None = None) -> None:
         d, monthly = inflation(), today_event(now, "TÜFE (aylık)", 12)
         handle("enflasyon", d["period"], COMMENT_THREAD, lambda: inflation_message(d, now, monthly["forecast"] if monthly else ""))
 
+    def do_preview():
+        if now.hour < 19:
+            return
+        tomorrow = {e["title"]: e for e in map(unpack, load_state("state_official.json").get("events", {}).values())
+                    if e["currency"] == "TRY" and e["time"].astimezone(ISTANBUL).date() == now.date() + timedelta(days=1)}
+        annual, monthly = tomorrow.get("TÜFE (yıllık)"), tomorrow.get("TÜFE (aylık)")
+        if annual and monthly and annual["forecast"]:
+            state.setdefault("enflasyon_on", "")
+            handle("enflasyon_on", str(annual["time"].astimezone(ISTANBUL).date()), COMMENT_THREAD, lambda: inflation_preview(annual, monthly, now))
+
     def do_jobs():
         state.setdefault("issizlik", "2026-10")
         if env("EVDS_API_KEY") and jobs_ready(state["issizlik"], now) and (d := jobs(now)) and d["period"] > state["issizlik"]:
@@ -403,7 +428,7 @@ def main(now: datetime | None = None) -> None:
                         values_card("FX · SONUÇ", "Veri Açıklandı", [e], ["Açıklanan", *cols], lambda _: [f"<b>{card.esc(value)}</b>", *vals]),
                         f"📊 {name}: <b>{html.escape(value)}</b>\n{tail}"))
 
-    for job in (do_oil, do_reserves, do_rate, do_inflation, do_jobs, do_closing, do_claims):
+    for job in (do_oil, do_reserves, do_rate, do_inflation, do_preview, do_jobs, do_closing, do_claims):
         try:
             job()
         except Exception as exc:
