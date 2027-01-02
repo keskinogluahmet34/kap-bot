@@ -1,18 +1,5 @@
 {
   "events": {
-    "2026-12-31 16:30|USD|Haftalık İşsizlik Başvuruları": {
-      "time": "2026-12-31T08:30:00-05:00",
-      "currency": "USD",
-      "title": "Haftalık İşsizlik Başvuruları",
-      "stars": 3,
-      "forecast": "",
-      "previous": "181 bin",
-      "period": "December 19",
-      "source": "DOL",
-      "ref": [
-        "claims_value"
-      ]
-    },
     "2027-01-04 10:00|TRY|TÜFE (yıllık)": {
       "time": "2027-01-04T10:00:00+03:00",
       "currency": "TRY",
@@ -42,7 +29,7 @@
       ]
     }
   },
-  "fetched": "2027-01-02T11:35:52.398505+03:00",
+  "fetched": "2027-01-02T17:35:54.068963+03:00",
   "reminded": {
     "2026-12-30 22:00|USD|FOMC Toplantı Tutanakları": "2026-12-30T21:01:22.489284+03:00",
     "2026-12-31 16:30|USD|Haftalık İşsizlik Başvuruları": "2026-12-31T15:31:04.365749+03:00"
